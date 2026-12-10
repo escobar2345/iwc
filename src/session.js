@@ -18,7 +18,7 @@ export function onIwc(fn) {
 export async function refresh() {
   session.user = await api.currentUser()
   session.settings = await api.getSettings()
-  session.voteIds = session.user ? await api.myVoteIds() : []
+  session.voteIds = session.user && api.myVoteIds ? await api.myVoteIds() : []
 }
 
 export async function boot() {
@@ -28,7 +28,7 @@ export async function boot() {
     if (!ev || ev.type === 'auth' || ev.type === 'hydrate' || ev.type === 'settings' || ev.type === 'profile') {
       await refresh()
     } else if (ev.type === 'vote') {
-      session.voteIds = session.user ? await api.myVoteIds() : []
+      session.voteIds = session.user && api.myVoteIds ? await api.myVoteIds() : []
     }
     for (const fn of [...listeners]) {
       try { fn(ev) } catch (err) { console.error(err) }

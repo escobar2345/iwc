@@ -1,55 +1,50 @@
+import { CATEGORIES, defaultEdition, defaultRubric } from '../content/edition.js'
 import { createError } from './errors.js'
-import { defaultSettings } from './settings.js'
-import { assessVote, flagsForVote, rankCategory, validateContestant, validateDraft, validateEntry, validateReader } from './rules.js'
-import { countLines, countWords, excerpt, makeCode, normalEmail } from './text.js'
+import { rankContestants } from './scoring.js'
+import { normalEmail, phoneDigits } from './text.js'
 
-function clone(v) {
-  return v == null ? v : structuredClone(v)
-}
-
-function uid() {
-  return crypto.randomUUID()
-}
-
-function scoreInt(v) {
-  if (typeof v === 'number' && Number.isInteger(v)) return v
-  if (typeof v === 'string' && /^\d+$/.test(v)) return Number(v)
-  return NaN
-}
+function clone(v) { return v == null ? v : structuredClone(v) }
+function uid() { return crypto.randomUUID() }
 
 export function emptyState() {
   return {
     users: [],
     profiles: [],
-    entries: [],
+    contestants: [],
+    payments: [],
     votes: [],
     scores: [],
-    settings: defaultSettings(),
+    certificates: [],
+    news: [],
+    faqs: [],
+    partners: [],
+    audit: [],
+    rubric: defaultRubric(),
+    edition: defaultEdition(),
+    pages: {
+      about: 'The Inter-Tertiary Writing Competition is a national contest for students of tertiary institutions in Nigeria.',
+    },
   }
 }
 
 export function createStore(initial, { now = () => new Date() } = {}) {
   const state = clone(initial || emptyState())
-  state.settings = { ...defaultSettings(), ...(state.settings || {}) }
+  state.edition = { ...defaultEdition(), ...(state.edition || {}) }
+  if (!state.rubric?.length) state.rubric = defaultRubric()
   let actorId = null
   const listeners = new Set()
 
-  function clock() {
-    const n = now()
-    return n instanceof Date ? n : new Date(n)
-  }
   function iso() {
-    return clock().toISOString()
+    const n = now()
+    return (n instanceof Date ? n : new Date(n)).toISOString()
   }
   function emit(ev) {
     for (const fn of [...listeners]) {
       try { fn(ev) } catch (err) { console.error(err) }
     }
   }
-  function actor() {
-    if (!actorId) return null
-    return state.profiles.find((p) => p.id === actorId) || null
-  }
+  function actor() { return state.profiles.find((p) => p.id === actorId) || null }
+  function userOf(id) { return state.users.find((u) => u.id === id) || null }
   function requireActor() {
     const me = actor()
     if (!me) throw createError('Sign in to continue.', 'AUTH')
@@ -60,437 +55,364 @@ export function createStore(initial, { now = () => new Date() } = {}) {
     if (me.role !== 'admin') throw createError('Admins only.', 'FORBIDDEN')
     return me
   }
-  function userById(id) {
-    return state.users.find((u) => u.id === id) || null
+  function audit(action, detail) {
+    state.audit.unshift({ id: uid(), actorId, action, detail, at: iso() })
   }
-  function toProfile(p) {
-    if (!p) return null
-    const user = userById(p.id)
-    const out = clone(p)
-    out.emailConfirmed = !!user?.emailConfirmed
-    return out
-  }
-  function snapshotAuthor(entry, profile) {
-    entry.authorPenName = profile.penName || ''
-    entry.authorState = profile.state || ''
-    entry.authorPublicName = profile.showFullName ? profile.fullName : null
-  }
-  function recompute(entryId) {
-    const entry = state.entries.find((e) => e.id === entryId)
-    if (!entry) return
-    entry.voteCount = state.votes.filter((v) => v.entryId === entryId && !v.removedAt).length
-  }
-  function withoutBody(entry) {
-    const c = clone(entry)
-    delete c.body
-    return c
+  function publicContestant(c) {
+    const profile = state.profiles.find((p) => p.id === c.userId)
+    const units = state.votes.filter((v) => v.contestantId === c.id && v.status === 'credited' && !v.removed)
+      .reduce((s, v) => s + Number(v.units), 0)
+    return {
+      ...clone(c),
+      fullName: profile?.fullName || '',
+      institution: profile?.institution || '',
+      state: profile?.state || '',
+      department: profile?.department || '',
+      level: profile?.level || '',
+      bio: profile?.bio || '',
+      voteUnits: units,
+    }
   }
 
   function signUp(input) {
-    const asContestant = !!input.asContestant
-    const fields = asContestant
-      ? validateContestant(input, { registrationOpen: state.settings.registrationOpen })
-      : validateReader(input)
-    if (Object.keys(fields).length) {
-      throw createError(fields.form || Object.values(fields)[0], 'VALIDATION', { fields })
-    }
     const email = normalEmail(input.email)
+    const fields = {}
+    if (String(input.fullName || '').trim().length < 3) fields.fullName = 'Enter your full name.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fields.email = 'Enter a valid email.'
+    if (String(input.password || '').length < 8) fields.password = 'Use at least 8 characters.'
+    if (phoneDigits(input.phone).length < 10) fields.phone = 'Enter a phone number.'
+    if (!input.institution) fields.institution = 'Enter your institution.'
+    if (!input.department) fields.department = 'Enter your department or course.'
+    if (!input.level) fields.level = 'Choose your level.'
+    if (!input.state) fields.state = 'Choose a state.'
+    if (!CATEGORIES.some((c) => c.id === input.category)) fields.category = 'Choose a category.'
+    if (String(input.title || '').trim().length < 2) fields.title = 'Give the entry a title.'
+    const words = String(input.body || '').trim().split(/\s+/).filter(Boolean).length
+    if (words < 20) fields.body = 'The entry needs at least 20 words. Official length limits are not fixed in the brief; the desk can set them.'
+    if (!input.acceptRules || !input.acceptPrivacy) fields.consent = 'Accept the rules and the privacy notice.'
+    if (!state.edition.registrationOpen) fields.form = 'Registration is closed.'
+    if (Object.keys(fields).length) throw createError(fields.form || Object.values(fields)[0], 'VALIDATION', { fields })
     if (state.users.some((u) => u.email === email)) {
-      throw createError('An account with this email already exists. Sign in instead.', 'DUPLICATE', {
-        fields: { email: 'An account with this email already exists. Sign in instead.' },
-      })
+      throw createError('An account with this email already exists. Sign in instead.', 'DUPLICATE')
     }
     const id = uid()
-    const createdAt = iso()
-    const age = asContestant ? Number(input.age) : null
-    state.users.push({
-      id,
-      email,
-      password: String(input.password),
-      emailConfirmed: true,
-      createdAt,
-    })
+    const stamp = iso()
+    const seq = String(state.contestants.length + 1).padStart(4, '0')
+    const code = `${state.edition.code}-${seq}`
+    state.users.push({ id, email, password: String(input.password), emailConfirmed: true, createdAt: stamp })
     state.profiles.push({
-      id,
-      email,
-      fullName: String(input.fullName || '').trim(),
-      penName: asContestant ? String(input.penName || '').trim() : '',
-      phone: asContestant ? String(input.phone || '').trim() : '',
-      state: asContestant ? input.state : '',
-      role: asContestant ? 'contestant' : 'voter',
-      bio: asContestant ? String(input.bio || '').trim().slice(0, 280) : '',
-      age,
-      showFullName: asContestant ? !!input.showFullName : false,
-      guardianName: asContestant ? String(input.guardianName || '').trim() || null : null,
-      guardianConsent: asContestant ? !!input.guardianConsent : false,
-      consentAt: asContestant ? createdAt : null,
-      banned: false,
-      avatarUrl: '',
-      createdAt,
+      id, email, role: 'contestant', fullName: input.fullName.trim(), phone: input.phone.trim(),
+      institution: input.institution.trim(), department: input.department.trim(), level: input.level,
+      state: input.state, bio: String(input.bio || '').trim(), createdAt: stamp,
     })
+    const contestant = {
+      id: uid(), userId: id, code, slug: code.toLowerCase(), category: input.category,
+      title: input.title.trim(), body: input.body, status: 'payment_pending',
+      public: false, createdAt: stamp, paidAt: null,
+    }
+    state.contestants.push(contestant)
+    const payment = {
+      id: uid(), ref: `REG-${code}`, userId: id, contestantId: contestant.id,
+      kind: 'registration', amount: state.edition.feeNaira, units: 0,
+      status: 'pending', provider: 'demo', createdAt: stamp,
+    }
+    state.payments.push(payment)
     actorId = id
+    audit('register', code)
     emit({ type: 'auth' })
-    return toProfile(actor())
+    return current()
   }
 
   function signIn({ email, password }) {
     const user = state.users.find((u) => u.email === normalEmail(email))
-    if (!user || user.password !== String(password)) {
-      throw createError('Email or password does not match.', 'AUTH')
-    }
+    if (!user || user.password !== String(password)) throw createError('Email or password does not match.', 'AUTH')
     actorId = user.id
+    audit('login', user.email)
     emit({ type: 'auth' })
-    return toProfile(actor())
+    return current()
+  }
+  function signOut() { actorId = null; emit({ type: 'auth' }) }
+
+  function current() {
+    const p = actor()
+    if (!p) return null
+    const user = userOf(p.id)
+    const contestant = state.contestants.find((c) => c.userId === p.id) || null
+    return { ...clone(p), emailConfirmed: !!user?.emailConfirmed, contestant: clone(contestant) }
   }
 
-  function signOut() {
-    actorId = null
-    emit({ type: 'auth' })
-  }
-
-  function becomeContestant(input) {
+  function confirmRegistrationPayment() {
     const me = requireActor()
-    if (me.banned) throw createError('This account is suspended. Contact the organisers.', 'FORBIDDEN')
-    if (me.role === 'judge' || me.role === 'admin') {
-      throw createError('This account already has a staff role.', 'FORBIDDEN')
-    }
-    const fields = validateContestant(input, { registrationOpen: state.settings.registrationOpen })
-    if (Object.keys(fields).length) {
-      throw createError(fields.form || Object.values(fields)[0], 'VALIDATION', { fields })
-    }
-    me.fullName = String(input.fullName || '').trim()
-    me.penName = String(input.penName || '').trim()
-    me.phone = String(input.phone || '').trim()
-    me.state = input.state
-    me.bio = String(input.bio || '').trim().slice(0, 280)
-    me.age = Number(input.age)
-    me.showFullName = !!input.showFullName
-    me.guardianName = String(input.guardianName || '').trim() || null
-    me.guardianConsent = !!input.guardianConsent
-    me.consentAt = me.consentAt || iso()
-    if (me.role === 'voter') me.role = 'contestant'
-    const entry = state.entries.find((e) => e.authorId === me.id)
-    if (entry) snapshotAuthor(entry, me)
+    const c = state.contestants.find((x) => x.userId === me.id)
+    if (!c) throw createError('No registration to pay.', 'NOT_FOUND')
+    const pay = state.payments.find((p) => p.contestantId === c.id && p.kind === 'registration' && p.status === 'pending')
+    if (!pay) throw createError('This registration is already paid.', 'VALIDATION')
+    pay.status = 'successful'
+    pay.provider = 'demo'
+    pay.paidAt = iso()
+    c.status = 'submitted'
+    c.paidAt = pay.paidAt
+    audit('payment.registration', pay.ref)
     emit({ type: 'profile' })
-    return toProfile(me)
+    return { payment: clone(pay), contestant: clone(c) }
   }
 
-  function saveEntry(input) {
-    const me = requireActor()
-    if (me.banned) throw createError('This account is suspended. Contact the organisers.', 'FORBIDDEN')
-    if (me.role !== 'contestant' && me.role !== 'admin') {
-      throw createError('Register as a contestant before you submit work.', 'FORBIDDEN')
+  function purchaseVotes({ contestantId, units, buyerName, buyerEmail, ref: givenRef }) {
+    const n = Number(units)
+    if (!Number.isInteger(n) || n < 1 || n > 200) throw createError('Choose between 1 and 200 votes.', 'VALIDATION')
+    if (!state.edition.votingOpen) throw createError('Voting is closed.', 'CLOSED')
+    const c = state.contestants.find((x) => x.id === contestantId && x.public && x.status === 'published')
+    if (!c) throw createError('This contestant is not open for votes.', 'NOT_FOUND')
+    const email = normalEmail(buyerEmail)
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw createError('Enter an email for the receipt.', 'VALIDATION')
+    const ref = givenRef || `VOTE-${uid().slice(0, 8).toUpperCase()}`
+    const existing = state.payments.find((p) => p.ref === ref && p.status === 'successful')
+    if (existing) return { payment: clone(existing), duplicate: true }
+    const pay = {
+      id: uid(), ref, userId: actorId, contestantId, kind: 'voting',
+      amount: n * Number(state.edition.voteUnitPrice), units: n,
+      status: 'successful', provider: 'demo', buyerName: String(buyerName || '').trim(),
+      buyerEmail: email, createdAt: iso(), paidAt: iso(),
     }
-    if (!state.settings.submissionsOpen) throw createError('Submissions are closed.', 'CLOSED')
-    const existing = state.entries.find((e) => e.authorId === me.id)
-    if (existing && ['published', 'hidden', 'disqualified'].includes(existing.status)) {
-      throw createError('This entry is locked. Contact the organisers if you need a correction.', 'LOCKED')
-    }
-    const submit = !!input.submit
-    let words = countWords(input.body || '')
-    let lines = countLines(input.body || '')
-    let status = 'draft'
-    if (submit) {
-      const checked = validateEntry(input)
-      if (Object.keys(checked.errors).length) {
-        throw createError(Object.values(checked.errors)[0], 'VALIDATION', { fields: checked.errors })
-      }
-      words = checked.words
-      lines = checked.lines
-      status = state.settings.autoPublish ? 'published' : 'submitted'
-    } else {
-      const errors = validateDraft(input)
-      if (Object.keys(errors).length) throw createError(Object.values(errors)[0], 'VALIDATION', { fields: errors })
-      if (input.asDraft || !existing) status = 'draft'
-      else status = existing.status
-    }
-    const stamp = iso()
-    const row = existing || {
-      id: uid(),
-      publicCode: makeCode(state.entries.map((e) => e.publicCode)),
-      authorId: me.id,
-      createdAt: stamp,
-      submittedAt: null,
-      voteCount: 0,
-    }
-    row.title = String(input.title || '').trim()
-    row.category = input.category === 'poem' || input.category === 'story' ? input.category : (existing?.category || null)
-    row.body = String(input.body || '')
-    row.inspiration = String(input.inspiration || '').trim()
-    row.excerpt = excerpt(row.body)
-    row.wordCount = words
-    row.lineCount = lines
-    row.status = status
-    row.updatedAt = stamp
-    if ((status === 'submitted' || status === 'published') && !row.submittedAt) row.submittedAt = stamp
-    snapshotAuthor(row, me)
-    if (!existing) state.entries.push(row)
-    emit({ type: 'entry', entryId: row.id })
-    return clone(row)
-  }
-
-  function vote(entryId, meta = {}) {
-    const me = requireActor()
-    const user = userById(me.id)
-    const entry = state.entries.find((e) => e.id === entryId)
-    const existing = state.votes.find((v) => v.entryId === entryId && v.voterId === me.id)
-    const since = clock().getTime() - 10 * 60 * 1000
-    const recentCount = state.votes.filter((v) => v.voterId === me.id && !v.removedAt && new Date(v.createdAt).getTime() > since).length
-    const verdict = assessVote({
-      settings: state.settings,
-      entry,
-      voterProfile: me,
-      voterUser: user,
-      existingVote: existing,
-      recentCount,
-    })
-    if (!verdict.ok) throw createError(verdict.message, verdict.code)
+    state.payments.push(pay)
     state.votes.push({
-      id: uid(),
-      entryId,
-      voterId: me.id,
-      createdAt: iso(),
-      userAgent: String(meta.userAgent || '').slice(0, 300),
-      clientHint: String(meta.clientHint || '').slice(0, 64),
-      ipHash: null,
-      ipBound: false,
-      removedAt: null,
-      removedBy: null,
-      removalReason: null,
+      id: uid(), contestantId, paymentId: pay.id, units: n, ref, status: 'credited',
+      removed: false, buyerEmail: email, createdAt: iso(),
     })
-    recompute(entryId)
-    emit({ type: 'vote', entryId })
-    return { voteCount: entry.voteCount, entryId }
+    audit('vote.credit', `${ref} · ${n}`)
+    emit({ type: 'vote' })
+    return { payment: clone(pay), duplicate: false }
   }
 
   function saveScore(input) {
     const me = requireActor()
     if (!['judge', 'admin'].includes(me.role)) throw createError('Judges only.', 'FORBIDDEN')
-    if (state.settings.resultsPublished) throw createError('Results are published. Scores are locked.', 'LOCKED')
-    const entry = state.entries.find((e) => e.id === input.entryId)
-    if (!entry || !['submitted', 'published'].includes(entry.status)) {
+    if (state.edition.judgingLocked) throw createError('Judging is locked.', 'LOCKED')
+    const c = state.contestants.find((x) => x.id === input.contestantId)
+    if (!c || !['submitted', 'under_review', 'approved', 'published'].includes(c.status)) {
       throw createError('This entry is not open for scoring.', 'VALIDATION')
     }
-    const craft = scoreInt(input.craft)
-    const originality = scoreInt(input.originality)
-    const theme = scoreInt(input.theme)
-    const language = scoreInt(input.language)
-    for (const n of [craft, originality, theme, language]) {
-      if (!Number.isInteger(n) || n < 1 || n > 10) throw createError('Score each part from 1 to 10.', 'VALIDATION')
+    const marks = {}
+    for (const r of state.rubric) {
+      const n = Number(input.marks?.[r.key])
+      if (!Number.isInteger(n) || n < 0 || n > r.max) throw createError(`Score ${r.label} from 0 to ${r.max}.`, 'VALIDATION')
+      marks[r.key] = n
     }
-    const comment = String(input.comment || '').trim()
-    if (comment.length > 800) throw createError('Keep the note under 800 characters.', 'VALIDATION')
-    let row = state.scores.find((s) => s.entryId === entry.id && s.judgeId === me.id)
+    let row = state.scores.find((s) => s.contestantId === c.id && s.judgeId === me.id && !s.voided)
+    if (row?.finalised) throw createError('This score is final. An admin must reopen it.', 'LOCKED')
     if (!row) {
-      row = { id: uid(), entryId: entry.id, judgeId: me.id }
+      row = { id: uid(), contestantId: c.id, judgeId: me.id, voided: false, finalised: false }
       state.scores.push(row)
     }
-    Object.assign(row, { craft, originality, theme, language, comment, updatedAt: iso() })
-    emit({ type: 'score', entryId: entry.id })
+    row.marks = marks
+    row.comment = String(input.comment || '').trim().slice(0, 800)
+    row.conflict = !!input.conflict
+    row.updatedAt = iso()
+    audit('score.save', c.code)
+    emit({ type: 'score' })
     return clone(row)
   }
 
-  function setEntryStatus(id, status) {
+  function setContestantStatus(id, status) {
     requireAdmin()
-    const entry = state.entries.find((e) => e.id === id)
-    if (!entry) throw createError('Entry not found.', 'NOT_FOUND')
-    const allowed = ['draft', 'submitted', 'published', 'hidden', 'disqualified']
+    const allowed = ['submitted', 'under_review', 'approved', 'published', 'rejected', 'correction', 'disqualified', 'withdrawn', 'payment_pending']
     if (!allowed.includes(status)) throw createError('Unknown status.', 'VALIDATION')
-    if (status === 'published') {
-      const { errors } = validateEntry({ ...entry, original: true })
-      if (Object.keys(errors).length) throw createError(Object.values(errors)[0], 'VALIDATION')
-    }
-    entry.status = status
-    if ((status === 'submitted' || status === 'published') && !entry.submittedAt) entry.submittedAt = iso()
-    entry.updatedAt = iso()
-    emit({ type: 'entry', entryId: entry.id })
-    return clone(entry)
+    const c = state.contestants.find((x) => x.id === id)
+    if (!c) throw createError('Contestant not found.', 'NOT_FOUND')
+    if (status === 'published' && !c.paidAt) throw createError('Publish only after a verified payment.', 'VALIDATION')
+    c.status = status
+    c.public = status === 'published'
+    audit('contestant.status', `${c.code} → ${status}`)
+    emit({ type: 'entry' })
+    return publicContestant(c)
   }
 
-  function updateSettings(patch) {
+  function updateEdition(patch) {
     requireAdmin()
-    const next = { ...state.settings }
-    const keys = ['registrationOpen', 'submissionsOpen', 'votingOpen', 'resultsPublished', 'autoPublish', 'voteWeight', 'judgeWeight', 'maxVotesPer10Min', 'requireConfirmedEmail']
-    for (const k of keys) if (k in patch) next[k] = patch[k]
-    next.voteWeight = Number(next.voteWeight)
-    next.judgeWeight = Number(next.judgeWeight)
-    next.maxVotesPer10Min = Number(next.maxVotesPer10Min)
-    if (Math.abs(next.voteWeight + next.judgeWeight - 1) > 0.001) {
-      throw createError('Vote weight and judge weight must add up to 100%.', 'VALIDATION')
-    }
-    if (!Number.isInteger(next.maxVotesPer10Min) || next.maxVotesPer10Min < 1 || next.maxVotesPer10Min > 100) {
-      throw createError('The rate limit must be a whole number from 1 to 100.', 'VALIDATION')
-    }
-    state.settings = next
+    const next = { ...state.edition, ...patch }
+    const j = Number(next.judgeWeight)
+    const v = Number(next.voteWeight)
+    if (Math.abs(j + v - 1) > 0.001) throw createError('Judge and vote weights must add up to 1.', 'VALIDATION')
+    next.feeNaira = Number(next.feeNaira)
+    next.voteUnitPrice = Number(next.voteUnitPrice)
+    if (next.feeNaira < 0 || next.voteUnitPrice < 0) throw createError('Fees cannot be negative.', 'VALIDATION')
+    if (!['leader', 'pool'].includes(next.voteMethod)) throw createError('Unknown vote method.', 'VALIDATION')
+    state.edition = next
+    audit('edition.update', next.code)
     emit({ type: 'settings' })
     return clone(next)
   }
 
-  function setRole(id, role) {
+  function issueCertificate({ userId, award }) {
     const me = requireAdmin()
-    if (!['voter', 'contestant', 'judge', 'admin'].includes(role)) throw createError('Unknown role.', 'VALIDATION')
-    const p = state.profiles.find((x) => x.id === id)
-    if (!p) throw createError('Person not found.', 'NOT_FOUND')
-    if (p.id === me.id && role !== 'admin') throw createError('Ask another admin to change your role.', 'FORBIDDEN')
-    if (p.role === 'admin' && role !== 'admin' && state.profiles.filter((x) => x.role === 'admin').length <= 1) {
-      throw createError('Keep at least one admin.', 'FORBIDDEN')
+    const profile = state.profiles.find((p) => p.id === userId)
+    if (!profile) throw createError('Person not found.', 'NOT_FOUND')
+    const code = `${state.edition.code}-CERT-${uid().slice(0, 6).toUpperCase()}`
+    const row = {
+      id: uid(), code, userId, award: award.trim(), edition: state.edition.code,
+      name: profile.fullName, issuedAt: iso(), revoked: false, issuedBy: me.id,
     }
-    p.role = role
+    state.certificates.push(row)
+    audit('certificate.issue', code)
     emit({ type: 'profile' })
-    return toProfile(p)
-  }
-
-  function setBanned(id, banned) {
-    const me = requireAdmin()
-    if (id === me.id) throw createError('You cannot suspend your own account.', 'FORBIDDEN')
-    const p = state.profiles.find((x) => x.id === id)
-    if (!p) throw createError('Person not found.', 'NOT_FOUND')
-    p.banned = !!banned
-    emit({ type: 'profile' })
-    return toProfile(p)
-  }
-
-  function removeVote(id, reason) {
-    const me = requireAdmin()
-    const vote = state.votes.find((v) => v.id === id)
-    if (!vote) throw createError('Vote not found.', 'NOT_FOUND')
-    if (vote.removedAt) throw createError('That vote is already removed.', 'VALIDATION')
-    if (!String(reason || '').trim()) throw createError('Add a reason.', 'VALIDATION')
-    vote.removedAt = iso()
-    vote.removedBy = me.id
-    vote.removalReason = String(reason).trim().slice(0, 300)
-    recompute(vote.entryId)
-    emit({ type: 'vote', entryId: vote.entryId })
-    return clone(vote)
-  }
-
-  function uploadAvatar(dataUrl) {
-    const me = requireActor()
-    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
-      throw createError('Use a JPEG, PNG, or WebP photo.', 'VALIDATION')
-    }
-    if (dataUrl.length > 550_000) throw createError('Use a photo under 400KB so it loads quickly on a phone.', 'VALIDATION')
-    me.avatarUrl = dataUrl
-    emit({ type: 'profile' })
-    return dataUrl
-  }
-
-  function results({ preview = false } = {}) {
-    const isAdmin = actor()?.role === 'admin'
-    if (!state.settings.resultsPublished && !(preview && isAdmin)) {
-      return { published: false, poetry: [], story: [] }
-    }
-    const published = state.entries.filter((e) => e.status === 'published').map((e) => withoutBody(e))
-    return {
-      published: state.settings.resultsPublished,
-      poetry: rankCategory(published.filter((e) => e.category === 'poem'), state.scores, state.settings),
-      story: rankCategory(published.filter((e) => e.category === 'story'), state.scores, state.settings),
-    }
+    return clone(row)
   }
 
   return {
     dump() { return clone(state) },
     replaceState(next) {
-      state.users = next.users || []
-      state.profiles = next.profiles || []
-      state.entries = next.entries || []
-      state.votes = next.votes || []
-      state.scores = next.scores || []
-      state.settings = { ...defaultSettings(), ...(next.settings || {}) }
+      Object.assign(state, clone(next))
+      state.edition = { ...defaultEdition(), ...(state.edition || {}) }
       emit({ type: 'hydrate' })
     },
-    subscribe(fn) {
-      listeners.add(fn)
-      return () => listeners.delete(fn)
-    },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
     setActor(id) { actorId = id || null },
-    current() { return toProfile(actor()) },
+    current,
     signUp,
     signIn,
     signOut,
-    becomeContestant,
-    getSettings() { return clone(state.settings) },
+    getSettings() { return clone(state.edition) },
+    edition() { return clone(state.edition) },
+    rubric() { return clone(state.rubric) },
     stats() {
-      const published = state.entries.filter((e) => e.status === 'published')
+      const paid = state.contestants.filter((c) => c.paidAt).length
+      const publicOnes = state.contestants.filter((c) => c.public)
+      const voteUnits = state.votes.filter((v) => v.status === 'credited' && !v.removed).reduce((s, v) => s + v.units, 0)
       return {
-        entries: published.length,
-        votes: published.reduce((a, e) => a + e.voteCount, 0),
         writers: state.profiles.filter((p) => p.role === 'contestant').length,
+        entries: publicOnes.length,
+        votes: voteUnits,
+        paid,
+        pending: state.contestants.filter((c) => c.status === 'submitted').length,
       }
     },
-    listPublished() {
-      return state.entries
-        .filter((e) => e.status === 'published')
-        .map(withoutBody)
-        .sort((a, b) => b.voteCount - a.voteCount || a.title.localeCompare(b.title))
+    listPublic() {
+      return state.contestants.filter((c) => c.public).map(publicContestant)
+        .sort((a, b) => b.voteUnits - a.voteUnits || a.fullName.localeCompare(b.fullName))
     },
     getByCode(code) {
-      const entry = state.entries.find((e) => e.publicCode.toLowerCase() === String(code || '').toLowerCase())
-      if (!entry) return null
+      const c = state.contestants.find((x) => x.code.toLowerCase() === String(code || '').toLowerCase() || x.slug === String(code || '').toLowerCase())
+      if (!c) return null
       const me = actor()
-      const can = entry.status === 'published'
-        || (me && me.id === entry.authorId)
-        || (me && me.role === 'admin')
-        || (me && (me.role === 'judge' || me.role === 'admin') && ['submitted', 'published'].includes(entry.status))
+      const can = c.public || (me && (me.id === c.userId || me.role === 'admin' || me.role === 'judge'))
       if (!can) return null
-      return clone(entry)
-    },
-    myVoteIds() {
-      if (!actorId) return []
-      return state.votes.filter((v) => v.voterId === actorId && !v.removedAt).map((v) => v.entryId)
+      return publicContestant(c)
     },
     dashboard() {
       const me = requireActor()
-      const entry = state.entries.find((e) => e.authorId === me.id) || null
-      return { profile: toProfile(me), entry: clone(entry), settings: clone(state.settings) }
+      const contestant = state.contestants.find((c) => c.userId === me.id) || null
+      const payments = state.payments.filter((p) => p.userId === me.id)
+      const certificates = state.certificates.filter((c) => c.userId === me.id && !c.revoked)
+      return { profile: current(), contestant: contestant ? publicContestant(contestant) : null, payments: clone(payments), certificates: clone(certificates), edition: clone(state.edition) }
     },
-    saveEntry,
-    vote,
+    confirmRegistrationPayment,
+    purchaseVotes,
     judgeQueue() {
       const me = requireActor()
       if (!['judge', 'admin'].includes(me.role)) throw createError('Judges only.', 'FORBIDDEN')
-      const mine = state.scores.filter((s) => s.judgeId === me.id)
-      return state.entries
-        .filter((e) => ['submitted', 'published'].includes(e.status))
-        .map((e) => ({ ...clone(e), myScore: clone(mine.find((s) => s.entryId === e.id) || null) }))
-        .sort((a, b) => Number(!!a.myScore) - Number(!!b.myScore) || a.title.localeCompare(b.title))
+      return state.contestants
+        .filter((c) => ['submitted', 'under_review', 'approved', 'published'].includes(c.status))
+        .map((c) => ({
+          ...publicContestant(c),
+          myScore: clone(state.scores.find((s) => s.contestantId === c.id && s.judgeId === me.id && !s.voided) || null),
+        }))
+        .sort((a, b) => Number(!!a.myScore) - Number(!!b.myScore) || a.fullName.localeCompare(b.fullName))
     },
     saveScore,
-    adminContestants() {
-      requireAdmin()
-      return state.profiles
-        .map((p) => toProfile(p))
-        .sort((a, b) => a.fullName.localeCompare(b.fullName))
+    finaliseMyScores() {
+      const me = requireActor()
+      if (me.role !== 'judge' && me.role !== 'admin') throw createError('Judges only.', 'FORBIDDEN')
+      for (const s of state.scores) if (s.judgeId === me.id && !s.voided) s.finalised = true
+      audit('score.finalise', me.email)
+      emit({ type: 'score' })
     },
-    adminEntries() {
+    adminPeople() {
       requireAdmin()
-      return state.entries.map(withoutBody).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+      return state.profiles.map((p) => ({ ...clone(p), contestant: clone(state.contestants.find((c) => c.userId === p.id) || null) }))
     },
-    adminVotes() {
+    adminPayments() { requireAdmin(); return clone(state.payments) },
+    adminVotes() { requireAdmin(); return clone(state.votes) },
+    setContestantStatus,
+    setRole(id, role) {
       requireAdmin()
-      return state.votes
-        .map((v) => {
-          const voter = state.profiles.find((p) => p.id === v.voterId)
-          const entry = state.entries.find((e) => e.id === v.entryId)
-          return {
-            ...clone(v),
-            voterEmail: voter?.email || '',
-            voterName: voter?.fullName || '',
-            voterCreatedAt: voter?.createdAt || null,
-            entryTitle: entry?.title || '',
-            publicCode: entry?.publicCode || '',
-            flags: flagsForVote(v, { votes: state.votes, profiles: state.profiles }),
-          }
-        })
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      if (!['contestant', 'judge', 'admin', 'voter'].includes(role)) throw createError('Unknown role.', 'VALIDATION')
+      const p = state.profiles.find((x) => x.id === id)
+      if (!p) throw createError('Person not found.', 'NOT_FOUND')
+      p.role = role
+      audit('role', `${p.email} → ${role}`)
+      emit({ type: 'profile' })
     },
-    setRole,
-    setBanned,
-    setEntryStatus,
-    removeVote,
-    updateSettings,
-    results,
-    uploadAvatar,
-    _state: state,
+    updateEdition,
+    setRubric(rows) {
+      requireAdmin()
+      if (!Array.isArray(rows) || rows.length < 1) throw createError('Add at least one criterion.', 'VALIDATION')
+      state.rubric = rows.map((r) => ({ key: r.key, label: r.label, max: Number(r.max) }))
+      audit('rubric', `${rows.length} criteria`)
+      emit({ type: 'settings' })
+      return clone(state.rubric)
+    },
+    adjustVotes({ contestantId, units, reason }) {
+      requireAdmin()
+      if (!String(reason || '').trim()) throw createError('A vote adjustment needs a reason.', 'VALIDATION')
+      const n = Number(units)
+      if (!Number.isInteger(n) || n === 0) throw createError('Enter a whole number of votes to add or remove.', 'VALIDATION')
+      state.votes.push({
+        id: uid(), contestantId, units: n, status: 'credited', removed: false,
+        adjustment: true, reason: reason.trim(), createdAt: iso(), ref: `ADJ-${uid().slice(0, 6)}`,
+      })
+      audit('vote.adjust', reason.trim())
+      emit({ type: 'vote' })
+    },
+    removeVote(id, reason) {
+      requireAdmin()
+      const v = state.votes.find((x) => x.id === id)
+      if (!v || v.removed) throw createError('Vote not found.', 'NOT_FOUND')
+      if (!String(reason || '').trim()) throw createError('Add a reason.', 'VALIDATION')
+      v.removed = true
+      v.removalReason = reason.trim()
+      audit('vote.remove', reason.trim())
+      emit({ type: 'vote' })
+    },
+    results(preview = false) {
+      const admin = actor()?.role === 'admin'
+      if (!state.edition.resultsPublished && !(preview && admin)) return { published: false, rows: [] }
+      const rows = rankContestants(
+        state.contestants.filter((c) => c.public).map(publicContestant),
+        state.scores,
+        state.votes,
+        state.edition,
+        state.rubric,
+      )
+      return { published: state.edition.resultsPublished, rows, method: state.edition.voteMethod }
+    },
+    issueCertificate,
+    revokeCertificate(code) {
+      requireAdmin()
+      const row = state.certificates.find((c) => c.code === code)
+      if (!row) throw createError('Certificate not found.', 'NOT_FOUND')
+      row.revoked = true
+      audit('certificate.revoke', code)
+    },
+    verifyCertificate(code) {
+      const row = state.certificates.find((c) => c.code.toLowerCase() === String(code || '').toLowerCase())
+      if (!row || row.revoked) return null
+      return { code: row.code, name: row.name, award: row.award, edition: row.edition, issuedAt: row.issuedAt }
+    },
+    news() { return clone(state.news.filter((n) => n.status === 'published')) },
+    faqs() { return clone(state.faqs) },
+    partners() { return clone(state.partners) },
+    auditLog() { requireAdmin(); return clone(state.audit) },
+    savePage(key, text) {
+      requireAdmin()
+      state.pages[key] = text
+      audit('cms', key)
+      emit({ type: 'settings' })
+    },
+    page(key) { return state.pages[key] || '' },
+    addNews(post) {
+      requireAdmin()
+      state.news.unshift({ id: uid(), slug: post.slug, title: post.title, body: post.body, status: post.status || 'published', publishedAt: iso() })
+      audit('news', post.title)
+    },
   }
 }

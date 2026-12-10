@@ -13,6 +13,9 @@ import JudgeView from './views/JudgeView.vue'
 import AdminView from './views/AdminView.vue'
 import ResultsView from './views/ResultsView.vue'
 import NotFoundView from './views/NotFoundView.vue'
+import ContestantsView from './views/ContestantsView.vue'
+import ContestantView from './views/ContestantView.vue'
+import InfoView from './views/InfoView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -23,9 +26,25 @@ const router = createRouter({
     { path: '/login', name: 'login', component: LoginView, meta: { title: 'Sign in' } },
     { path: '/rules', name: 'rules', component: RulesView, meta: { title: 'Rules' } },
     { path: '/consent', name: 'consent', component: ConsentView, meta: { title: 'Consent' } },
-    { path: '/entries', name: 'entries', component: EntriesView, meta: { title: 'Vote' } },
-    { path: '/e/:code', name: 'entry', component: EntryView, meta: { title: 'Entry' } },
-    { path: '/vote/:code', redirect: (to) => ({ name: 'entry', params: { code: to.params.code } }) },
+    { path: '/about', name: 'about', component: InfoView, meta: { title: 'About' } },
+    { path: '/iwc27', name: 'edition', component: InfoView, meta: { title: 'IWC27' } },
+    { path: '/categories', name: 'categories', component: InfoView, meta: { title: 'Categories' } },
+    { path: '/how-it-works', name: 'how', component: InfoView, meta: { title: 'How it works' } },
+    { path: '/contestants', name: 'contestants', component: ContestantsView, meta: { title: 'Contestants' } },
+    { path: '/contestants/:code', name: 'contestant', component: ContestantView, meta: { title: 'Contestant' } },
+    { path: '/entries', redirect: '/contestants' },
+    { path: '/e/:code', redirect: (to) => `/contestants/${to.params.code}` },
+    { path: '/vote', redirect: '/contestants' },
+    { path: '/vote/:code', redirect: (to) => `/contestants/${to.params.code}` },
+    { path: '/judges', name: 'judges', component: InfoView, meta: { title: 'Judges' } },
+    { path: '/news', name: 'news', component: InfoView, meta: { title: 'News' } },
+    { path: '/sponsors', name: 'sponsors', component: InfoView, meta: { title: 'Sponsors' } },
+    { path: '/gallery', name: 'gallery', component: InfoView, meta: { title: 'Gallery' } },
+    { path: '/faq', name: 'faq', component: InfoView, meta: { title: 'FAQ' } },
+    { path: '/contact', name: 'contact', component: InfoView, meta: { title: 'Contact' } },
+    { path: '/terms', name: 'terms', component: InfoView, meta: { title: 'Terms' } },
+    { path: '/privacy', name: 'privacy', component: InfoView, meta: { title: 'Privacy' } },
+    { path: '/certificate/verify/:code', name: 'verify', component: InfoView, meta: { title: 'Verify certificate' } },
     { path: '/dashboard', name: 'dashboard', component: DashboardView, meta: { title: 'Dashboard', auth: true } },
     { path: '/submit', name: 'submit', component: SubmitView, meta: { title: 'Submit', auth: true, contestant: true } },
     { path: '/judge', name: 'judge', component: JudgeView, meta: { title: 'Judges', auth: true, role: 'judge' } },
@@ -63,7 +82,7 @@ router.beforeEach((to) => {
 })
 
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · Inter-Textual Writing Competition` : 'Inter-Textual Writing Competition'
+  document.title = to.meta.title ? `${to.meta.title} · Inter-Tertiary Writing Competition` : 'Inter-Tertiary Writing Competition'
 })
 
 export default router

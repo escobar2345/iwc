@@ -28,12 +28,12 @@ async function signOut() {
         <img src="/favicon.svg" alt="" width="36" height="36" />
         <span>
           <strong>IWC</strong>
-          <small>2026</small>
+          <small>IWC27</small>
         </span>
       </router-link>
       <nav class="desktop-nav" aria-label="Primary">
-        <router-link to="/entries">Vote</router-link>
-        <router-link to="/rules">Rules</router-link>
+        <router-link to="/iwc27">IWC27</router-link>
+        <router-link to="/contestants">Contestants</router-link>
         <router-link to="/results">Results</router-link>
         <router-link v-if="user" to="/dashboard">Dashboard</router-link>
         <router-link v-if="user && ['judge', 'admin'].includes(user.role)" to="/judge">Judges</router-link>
@@ -52,9 +52,10 @@ async function signOut() {
       </div>
     </div>
     <nav v-if="open" id="site-menu" class="sheet" aria-label="Mobile">
-      <router-link to="/entries">Vote</router-link>
-      <router-link to="/rules">Rules</router-link>
+      <router-link to="/iwc27">IWC27</router-link>
+      <router-link to="/contestants">Contestants</router-link>
       <router-link to="/results">Results</router-link>
+      <router-link to="/faq">FAQ</router-link>
       <router-link to="/register">Register</router-link>
       <router-link v-if="user" to="/dashboard">Dashboard</router-link>
       <router-link v-if="user && ['judge', 'admin'].includes(user.role)" to="/judge">Judges</router-link>

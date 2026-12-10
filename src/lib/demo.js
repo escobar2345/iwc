@@ -1,14 +1,13 @@
 import { createStore } from './store.js'
 import { buildSeed } from './seed.js'
-import { deviceId } from './device.js'
 
-const STATE_KEY = 'iwc-demo-v1'
+const STATE_KEY = 'iwc-demo-v2'
 const SESSION_KEY = 'iwc-demo-session'
 
 function readState() {
   try {
     const raw = JSON.parse(localStorage.getItem(STATE_KEY) || 'null')
-    if (raw && Array.isArray(raw.entries) && Array.isArray(raw.users)) return raw
+    if (raw && Array.isArray(raw.contestants) && Array.isArray(raw.users)) return raw
   } catch {
     /* fresh seed */
   }
@@ -70,28 +69,37 @@ export function createDemoApi() {
       store.signOut()
     },
     async currentUser() { return store.current() },
-    async becomeContestant(input) { return store.becomeContestant(input) },
     async getSettings() { return store.getSettings() },
+    async edition() { return store.edition() },
+    async rubric() { return store.rubric() },
     async stats() { return store.stats() },
-    async listPublished() { return store.listPublished() },
+    async listPublic() { return store.listPublic() },
     async getByCode(code) { return store.getByCode(code) },
-    async myVoteIds() { return store.myVoteIds() },
     async dashboard() { return store.dashboard() },
-    async saveEntry(input) { return store.saveEntry(input) },
-    async vote(entryId) {
-      return store.vote(entryId, { clientHint: deviceId(), userAgent: navigator.userAgent })
-    },
+    async confirmRegistrationPayment() { return store.confirmRegistrationPayment() },
+    async purchaseVotes(input) { return store.purchaseVotes(input) },
     async judgeQueue() { return store.judgeQueue() },
     async saveScore(input) { return store.saveScore(input) },
-    async adminContestants() { return store.adminContestants() },
-    async adminEntries() { return store.adminEntries() },
+    async finaliseMyScores() { return store.finaliseMyScores() },
+    async adminPeople() { return store.adminPeople() },
+    async adminPayments() { return store.adminPayments() },
     async adminVotes() { return store.adminVotes() },
     async setRole(id, role) { return store.setRole(id, role) },
-    async setBanned(id, banned) { return store.setBanned(id, banned) },
-    async setEntryStatus(id, status) { return store.setEntryStatus(id, status) },
+    async setContestantStatus(id, status) { return store.setContestantStatus(id, status) },
+    async updateEdition(patch) { return store.updateEdition(patch) },
+    async setRubric(rows) { return store.setRubric(rows) },
+    async adjustVotes(input) { return store.adjustVotes(input) },
     async removeVote(id, reason) { return store.removeVote(id, reason) },
-    async updateSettings(patch) { return store.updateSettings(patch) },
-    async results(opts) { return store.results(opts || {}) },
+    async results(opts) { return store.results(!!opts?.preview) },
+    async issueCertificate(input) { return store.issueCertificate(input) },
+    async verifyCertificate(code) { return store.verifyCertificate(code) },
+    async news() { return store.news() },
+    async faqs() { return store.faqs() },
+    async partners() { return store.partners() },
+    async auditLog() { return store.auditLog() },
+    async page(key) { return store.page(key) },
+    async savePage(key, text) { return store.savePage(key, text) },
+    async addNews(post) { return store.addNews(post) },
     async uploadAvatar(file) {
       const dataUrl = await readFile(file)
       return store.uploadAvatar(dataUrl)

@@ -4,13 +4,11 @@ import { api } from '../lib/api.js'
 import { event, steps, categories } from '../content/event.js'
 import { gallery, photos } from '../content/photos.js'
 import { session, onIwc } from '../session.js'
-import EntryCard from '../components/EntryCard.vue'
-
 const stats = ref({ entries: 0, votes: 0, writers: 0 })
 const featured = ref([])
 
 async function load() {
-  const [s, entries] = await Promise.all([api.stats(), api.listPublished()])
+  const [s, entries] = await Promise.all([api.stats(), api.listPublic()])
   stats.value = s
   featured.value = entries.slice(0, 3)
 }
@@ -113,8 +111,13 @@ onUnmounted(() => stop())
         <h2>Being read now</h2>
         <router-link to="/entries">All entries</router-link>
       </div>
-      <div v-if="featured.length" class="cards three" style="margin-top: 0.8rem">
-        <EntryCard v-for="entry in featured" :key="entry.id" :entry="entry" />
+      <div v-if="featured.length" class="cards" style="margin-top: 0.8rem">
+        <article v-for="c in featured" :key="c.id" class="card person">
+          <p class="kicker">{{ c.code }}</p>
+          <h3>{{ c.title }}</h3>
+          <p class="by">{{ c.fullName }} · {{ c.institution }}</p>
+          <router-link class="btn btn-primary slim" :to="`/contestants/${c.code}`">Read and vote</router-link>
+        </article>
       </div>
       <p v-else class="notice">Entries appear here once the desk publishes them.</p>
     </section>

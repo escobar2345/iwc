@@ -25,12 +25,15 @@ export function buildSeed() {
   add(person({ id: 'fatima', email: 'fatima@iwc.demo', role: 'contestant', fullName: 'Fatima Bello', phone: '+2348060000003', institution: 'Bayero University', department: 'Mass Communication', level: '200', state: 'Kano', bio: 'Stories from the courtyard.' }))
   add(person({ id: 'zainab', email: 'zainab@iwc.demo', role: 'contestant', fullName: 'Zainab Yusuf', phone: '+2348090000005', institution: 'University of Ilorin', department: 'History', level: '300', state: 'Kwara', bio: 'True stories, carefully told.' }))
 
-  const body = (n) => Array.from({ length: n }, (_, i) => `word${i % 12 === 0 ? '\n' : ''}`).join(' ')
+  const poem = `The bottle on the desk is almost empty.\nI dip the pen anyway.\nInfinity is not the sky.\nIt is the next line,\nand the one after that,\nwhen the hall has gone quiet\nand the fee is already paid.`
+  const essay = `A margin is where a student argues with the printed page. IWC27 asks for that argument under the theme Ink and Infinity. I am writing from a lecture hall in Ibadan, between a borrowed textbook and a phone that keeps lighting up. The infinite part is not abstract. It is the number of times a young writer is told to wait.`
+  const fiction = `Halima folded the letter twice and did not send it. Outside, the generator coughed and then held. She had paid her fee with money her aunt called an investment. The story she wanted was not about winning. It was about the night the ink ran out and she kept writing in pencil.`
+  const nonfiction = `I sat three rows back at Rivers State University and watched a stranger finish a poem. Nobody clapped at first. Then one person did. I wrote the moment down because it was true, and because true things are also a kind of fiction until you sign your name under them.`
   const contestants = [
-    { id: 'c-ada', userId: 'ada', code: 'IWC27-0001', slug: 'iwc27-0001', category: 'poetry', title: 'Ink That Does Not Dry', body: body(80), status: 'published', public: true, paidAt: '2026-09-02T10:00:00.000Z', createdAt: '2026-09-02T09:00:00.000Z' },
-    { id: 'c-tunde', userId: 'tunde', code: 'IWC27-0002', slug: 'iwc27-0002', category: 'essay', title: 'A Margin Wide Enough', body: body(120), status: 'published', public: true, paidAt: '2026-09-04T10:00:00.000Z', createdAt: '2026-09-04T09:00:00.000Z' },
-    { id: 'c-fatima', userId: 'fatima', code: 'IWC27-0003', slug: 'iwc27-0003', category: 'fiction', title: 'The Second Address', body: body(140), status: 'published', public: true, paidAt: '2026-09-06T10:00:00.000Z', createdAt: '2026-09-06T09:00:00.000Z' },
-    { id: 'c-zainab', userId: 'zainab', code: 'IWC27-0004', slug: 'iwc27-0004', category: 'nonfiction', title: 'What the Hall Kept', body: body(110), status: 'submitted', public: false, paidAt: '2026-09-12T10:00:00.000Z', createdAt: '2026-09-12T09:00:00.000Z' },
+    { id: 'c-ada', userId: 'ada', code: 'IWC27-0001', slug: 'iwc27-0001', category: 'poetry', title: 'Ink That Does Not Dry', body: poem, status: 'published', public: true, paidAt: '2026-09-02T10:00:00.000Z', createdAt: '2026-09-02T09:00:00.000Z' },
+    { id: 'c-tunde', userId: 'tunde', code: 'IWC27-0002', slug: 'iwc27-0002', category: 'essay', title: 'A Margin Wide Enough', body: essay, status: 'published', public: true, paidAt: '2026-09-04T10:00:00.000Z', createdAt: '2026-09-04T09:00:00.000Z' },
+    { id: 'c-fatima', userId: 'fatima', code: 'IWC27-0003', slug: 'iwc27-0003', category: 'fiction', title: 'The Second Address', body: fiction, status: 'published', public: true, paidAt: '2026-09-06T10:00:00.000Z', createdAt: '2026-09-06T09:00:00.000Z' },
+    { id: 'c-zainab', userId: 'zainab', code: 'IWC27-0004', slug: 'iwc27-0004', category: 'nonfiction', title: 'What the Hall Kept', body: nonfiction, status: 'submitted', public: false, paidAt: '2026-09-12T10:00:00.000Z', createdAt: '2026-09-12T09:00:00.000Z' },
   ]
   const payments = contestants.map((c) => ({
     id: `pay-${c.id}`, ref: `REG-${c.code}`, userId: c.userId, contestantId: c.id,

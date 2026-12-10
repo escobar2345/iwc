@@ -30,7 +30,7 @@ onUnmounted(() => stop())
     <div class="hero-inner">
       <p class="eyebrow">{{ event.short }} {{ event.year }} · {{ event.place }}</p>
       <h1>{{ event.tagline }}</h1>
-      <p class="dek">Poems and short stories, in conversation with another text. The hall behind this page is the last edition, at Rivers State University.</p>
+      <p class="dek">IWC27, for students of Nigerian tertiary institutions. The hall behind this page is the last edition, at Rivers State University.</p>
       <div class="cta-row">
         <router-link class="btn btn-gold" to="/register">Register to enter</router-link>
         <router-link class="btn btn-ghost-light" to="/entries">Read and vote</router-link>

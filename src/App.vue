@@ -18,6 +18,9 @@ const docked = computed(() => route.name === 'entry')
     Sample writers and votes stay in this browser only. They are not the live competition.
   </div>
   <SiteHeader />
+  <p v-if="route.query.denied" class="notice wrap" role="status">
+    That page is for the {{ route.query.denied }}. Sign in with the matching account.
+  </p>
   <main id="content" :class="{ 'pad-dock': docked }">
     <RouterView />
   </main>

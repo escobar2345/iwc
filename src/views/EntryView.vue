@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { api } from '../lib/api.js'
 import { categoryLabel, shareText, writerName } from '../lib/text.js'
 import { onIwc, session } from '../session.js'
@@ -83,11 +85,10 @@ watch(code, load)
 </script>
 
 <template>
+  <PageBanner v-if="entry" :src="photos.attentive.src" :alt="photos.attentive.alt" :kicker="`${categoryLabel(entry.category)} · ${entry.publicCode}`" :title="entry.title" />
   <div class="wrap" v-if="entry">
-    <p class="kicker">{{ categoryLabel(entry.category) }} · {{ entry.publicCode }}</p>
     <div class="read-layout">
       <article>
-        <h1 class="page-title">{{ entry.title }}</h1>
         <p class="by">{{ writerName(entry) }}<span v-if="entry.authorState"> · {{ entry.authorState }}</span></p>
         <p v-if="entry.inspiration" class="notice">In conversation with {{ entry.inspiration }}</p>
         <div v-if="entry.status !== 'published'" class="notice">This entry is not on the public list ({{ entry.status }}). You can see it because of your role.</div>

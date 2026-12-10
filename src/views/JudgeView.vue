@@ -1,5 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { rubric } from '../content/event.js'
 import { api } from '../lib/api.js'
 import { categoryLabel, writerName } from '../lib/text.js'
@@ -50,10 +52,8 @@ onMounted(load)
 </script>
 
 <template>
+  <PageBanner :src="photos.panel.src" :alt="photos.panel.alt" kicker="Panel" title="Score the work" lede="1 to 10. You see your own scores, not another judge’s." />
   <div class="wrap">
-    <p class="kicker">Panel</p>
-    <h1 class="page-title">Score the work</h1>
-    <p class="lead">Score from 1 to 10. You see your own scores, not another judge’s. Notes stay with the desk.</p>
     <div class="cards" style="margin-top: 1rem">
       <button
         v-for="entry in queue"
@@ -90,5 +90,9 @@ onMounted(load)
       <p v-if="error" class="error">{{ error }}</p>
       <button class="btn btn-primary btn-block" :disabled="busy" type="submit">{{ busy ? 'Saving…' : 'Save score' }}</button>
     </form>
+    <figure class="edition-close">
+      <img :src="photos.mic.src" :alt="photos.mic.alt" loading="lazy" />
+      <figcaption>Last edition · {{ photos.mic.caption }}</figcaption>
+    </figure>
   </div>
 </template>

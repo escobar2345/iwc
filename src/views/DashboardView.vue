@@ -1,5 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { api } from '../lib/api.js'
 import { categoryLabel, shareText, statusLabel } from '../lib/text.js'
 import { onIwc, session } from '../session.js'
@@ -49,9 +51,8 @@ async function onPhoto(ev) {
 </script>
 
 <template>
+  <PageBanner :src="photos.frontRow.src" :alt="photos.frontRow.alt" kicker="Your account" :title="session.user?.penName || session.user?.fullName || 'Dashboard'" />
   <div class="wrap narrow">
-    <p class="kicker">Your account</p>
-    <h1 class="page-title">{{ session.user?.penName || session.user?.fullName }}</h1>
     <p class="muted">{{ session.user?.email }} · {{ session.user?.role }}</p>
 
     <p v-if="session.user && !session.user.emailConfirmed" class="notice bad">

@@ -1,6 +1,8 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { STATES } from '../content/states.js'
 import { api } from '../lib/api.js'
 import { refresh, session } from '../session.js'
@@ -73,10 +75,8 @@ async function submit() {
 </script>
 
 <template>
+  <PageBanner :src="photos.mic.src" :alt="photos.mic.alt" kicker="Join IWC 2026" title="Register" lede="One poem or one short story. Readers only need an account so a vote counts once." />
   <div class="wrap narrow">
-    <p class="kicker">Join IWC 2026</p>
-    <h1 class="page-title">Register</h1>
-    <p class="lead">Contestants submit one poem or short story. Readers only need an account so a vote can be counted once.</p>
 
     <div v-if="pending" class="notice good" role="status">
       Check your email and confirm the address, then sign in. Your contestant details are saved with the account.
@@ -184,6 +184,10 @@ async function submit() {
         </button>
       </form>
       <p class="hint" style="margin-top: 1rem">Already registered? <router-link to="/login">Sign in</router-link>.</p>
+      <figure class="edition-close">
+        <img :src="photos.leaning.src" :alt="photos.leaning.alt" loading="lazy" />
+        <figcaption>Last edition · {{ photos.leaning.caption }}</figcaption>
+      </figure>
     </template>
   </div>
 </template>

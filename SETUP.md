@@ -100,7 +100,13 @@ You can also turn on Supabase’s captcha (Authentication → Attack protection)
 3. Open that entry on a phone and on a laptop, signed in as two different readers.
 4. Vote on one. The number on the other should change without a refresh.
 
-## 8. Deploy
+## 8. If the site sends you to a Vercel login
+
+The app does not redirect to Vercel. A page that asks you to log in to Vercel, or a phone error that the connection was reset, is Deployment Protection on the Vercel project. That setting answers before any file in this repo is served. The public address currently responds with a redirect to `vercel.com/sso-api`.
+
+In the Vercel project, open **Settings → Deployment Protection** and limit Vercel Authentication to preview deployments. `vercel.json` only sends paths such as `/admin` and `/judge` to `index.html` so a refresh still loads the app. It does not set a password or a redirect to vercel.com.
+
+## 9. Deploy
 
 The site is a static app. `npm run build` writes `dist/`.
 
@@ -119,7 +125,7 @@ Change the public wording before you announce it:
 
 Have someone who handles your legal wording read `/consent` if you want it checked. The page is written in plain language for writers.
 
-## 9. How to run the month
+## 10. How to run the month
 
 From **Admin**:
 
@@ -132,7 +138,7 @@ From **Admin**:
 
 Judges sign in and use **Judges**. They score craft, originality, conversation, and language from 1 to 10. They do not see each other’s notes. Scores lock once results are public. Hide the results page again if you need to reopen scoring.
 
-## 10. The voting rule
+## 11. The voting rule
 
 A reader may support as many writers as they like, but only **once per entry**.
 
@@ -146,7 +152,7 @@ The desk can remove a vote. The account, a browser id, and (when the edge functi
 
 Flags are clues, not automatic bans. You choose what to remove. This will not stop a determined person with many phones and many real emails. It will stop the casual pile-on, and it gives you a list to act on. Email confirmation is the part that matters most, so leave it on.
 
-## 11. Before you announce
+## 12. Before you announce
 
 - Demo bar is gone.
 - You can sign in as admin.

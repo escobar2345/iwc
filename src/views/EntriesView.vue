@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import EntryCard from '../components/EntryCard.vue'
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { api } from '../lib/api.js'
 import { onIwc } from '../session.js'
 
@@ -41,10 +43,8 @@ const filtered = computed(() => {
 </script>
 
 <template>
+  <PageBanner :src="photos.hall.src" :alt="photos.hall.alt" kicker="Public list" title="Vote for a writer" lede="Read the piece. Vote once. The count updates live." />
   <div class="wrap">
-    <p class="kicker">Public list</p>
-    <h1 class="page-title">Vote for a writer</h1>
-    <p class="lead">Read the piece, then vote once. Share a writer’s own link if you are campaigning for them. Counts update live.</p>
     <div class="filters">
       <input v-model="q" type="search" placeholder="Search title, writer, or source" aria-label="Search entries" />
       <select v-model="category" aria-label="Category">
@@ -62,5 +62,9 @@ const filtered = computed(() => {
     </div>
     <p v-else class="notice">No entries match that search.</p>
     <button v-if="shown < filtered.length" class="btn btn-ghost" style="margin-top: 0.8rem" type="button" @click="shown += 8">Show more</button>
+    <figure class="edition-close">
+      <img :src="photos.attentive.src" :alt="photos.attentive.alt" loading="lazy" />
+      <figcaption>Last edition · {{ photos.attentive.caption }}</figcaption>
+    </figure>
   </div>
 </template>

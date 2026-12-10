@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { LIMITS } from '../lib/limits.js'
 import { api } from '../lib/api.js'
 import { countLines, countWords, statusLabel } from '../lib/text.js'
@@ -66,9 +68,8 @@ async function save(submit) {
 </script>
 
 <template>
+  <PageBanner :src="photos.leaning.src" :alt="photos.leaning.alt" kicker="One entry" :title="status === 'submitted' ? 'Update your entry' : 'Write your entry'" lede="A poem or a short story. Name the text it answers." />
   <div class="wrap narrow">
-    <p class="kicker">One entry</p>
-    <h1 class="page-title">{{ status === 'submitted' ? 'Update your entry' : 'Write your entry' }}</h1>
     <p v-if="!session.settings.submissionsOpen" class="notice">Submissions are closed.</p>
     <div v-else-if="locked" class="notice">
       This entry is {{ statusLabel(status).toLowerCase() }} and locked.
@@ -112,5 +113,9 @@ async function save(submit) {
       </div>
       <p class="hint">Nothing is public until the desk publishes it. Saving a draft takes a submitted piece out of review.</p>
     </form>
+    <figure class="edition-close">
+      <img :src="photos.audience.src" :alt="photos.audience.alt" loading="lazy" />
+      <figcaption>Last edition · {{ photos.audience.caption }}</figcaption>
+    </figure>
   </div>
 </template>

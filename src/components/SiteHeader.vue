@@ -42,9 +42,14 @@ async function signOut() {
         <router-link v-if="!user" to="/register">Register</router-link>
         <button v-if="user" class="linkish" type="button" @click="signOut">Sign out</button>
       </nav>
-      <button class="menu-btn" type="button" :aria-expanded="open" aria-controls="site-menu" @click="open = !open">
-        {{ open ? 'Close' : 'Menu' }}
-      </button>
+      <div class="header-actions">
+        <router-link v-if="!user" class="btn btn-primary slim" to="/login">Sign in</router-link>
+        <router-link v-if="user?.role === 'admin'" class="btn btn-gold slim" to="/admin">Admin</router-link>
+        <router-link v-else-if="user?.role === 'judge'" class="btn btn-primary slim" to="/judge">Score</router-link>
+        <button class="menu-btn" type="button" :aria-expanded="open" aria-controls="site-menu" @click="open = !open">
+          {{ open ? 'Close' : 'Menu' }}
+        </button>
+      </div>
     </div>
     <nav v-if="open" id="site-menu" class="sheet" aria-label="Mobile">
       <router-link to="/entries">Vote</router-link>

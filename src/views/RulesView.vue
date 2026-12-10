@@ -1,12 +1,12 @@
 <script setup>
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { categories, event } from '../content/event.js'
 </script>
 
 <template>
+  <PageBanner :src="photos.lanyard.src" :alt="photos.lanyard.alt" kicker="Before you enter" title="Rules" lede="Free to enter. One piece. Aged 16 and over." />
   <div class="wrap narrow legal">
-    <p class="kicker">Before you enter</p>
-    <h1 class="page-title">Rules</h1>
-    <p>Entry is free. One piece per writer. The competition is organised in {{ event.place }} and open to writers aged 16 and over, wherever they live.</p>
 
     <h2>What you submit</h2>
     <ul>
@@ -43,5 +43,9 @@ import { categories, event } from '../content/event.js'
       <router-link class="btn btn-primary" to="/register">Register</router-link>
       <router-link class="btn btn-ghost" to="/consent">Consent notice</router-link>
     </div>
+    <figure class="edition-close">
+      <img :src="photos.frontRow.src" :alt="photos.frontRow.alt" loading="lazy" />
+      <figcaption>Last edition · {{ photos.frontRow.caption }}</figcaption>
+    </figure>
   </div>
 </template>

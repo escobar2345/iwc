@@ -35,11 +35,27 @@ const router = createRouter({
   ],
 })
 
+function roleHome(user) {
+  if (user?.role === 'admin') return { name: 'admin' }
+  if (user?.role === 'judge') return { name: 'judge' }
+  if (user?.role === 'contestant') return { name: 'dashboard' }
+  return { name: 'entries' }
+}
+
 router.beforeEach((to) => {
   const user = session.user
+  if (to.name === 'login' && user) {
+    const next = typeof to.query.next === 'string' ? to.query.next : ''
+    if (next.startsWith('/') && !next.startsWith('//')) return next
+    return roleHome(user)
+  }
   if (to.meta.auth && !user) return { name: 'login', query: { next: to.fullPath } }
-  if (to.meta.role === 'admin' && user?.role !== 'admin') return { name: 'home' }
-  if (to.meta.role === 'judge' && !['judge', 'admin'].includes(user?.role)) return { name: 'home' }
+  if (to.meta.role === 'admin' && user?.role !== 'admin') {
+    return user ? { name: 'home', query: { denied: 'desk' } } : { name: 'login', query: { next: to.fullPath } }
+  }
+  if (to.meta.role === 'judge' && !['judge', 'admin'].includes(user?.role)) {
+    return user ? { name: 'home', query: { denied: 'judges' } } : { name: 'login', query: { next: to.fullPath } }
+  }
   if (to.meta.contestant && user && !['contestant', 'admin'].includes(user.role)) {
     return { name: 'register', query: { next: to.fullPath, as: 'contestant' } }
   }

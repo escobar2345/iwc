@@ -1,12 +1,12 @@
 <script setup>
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { event } from '../content/event.js'
 </script>
 
 <template>
+  <PageBanner :src="photos.quiet.src" :alt="photos.quiet.alt" kicker="Plain language" title="Consent" lede="What you agree to when you register, and what readers never see." />
   <div class="wrap narrow legal">
-    <p class="kicker">Plain language</p>
-    <h1 class="page-title">Consent</h1>
-    <p>This is the notice you accept when you register as a contestant. Readers who only vote agree to an account so their vote can be counted once.</p>
 
     <h2>Who holds the information</h2>
     <p>The organisers of the {{ event.name }} {{ event.year }}, based in {{ event.place }}. Questions: <a :href="`mailto:${event.contactEmail}`">{{ event.contactEmail }}</a>.</p>
@@ -34,5 +34,9 @@ import { event } from '../content/event.js'
     <div class="cta-row">
       <router-link class="btn btn-primary" to="/register">Back to registration</router-link>
     </div>
+    <figure class="edition-close">
+      <img :src="photos.audience.src" :alt="photos.audience.alt" loading="lazy" />
+      <figcaption>Last edition · {{ photos.audience.caption }}</figcaption>
+    </figure>
   </div>
 </template>

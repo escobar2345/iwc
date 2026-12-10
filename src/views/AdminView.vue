@@ -1,5 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { api } from '../lib/api.js'
 import { formatWhen } from '../lib/format.js'
 import { categoryLabel, statusLabel } from '../lib/text.js'
@@ -114,9 +116,8 @@ function promote() {
 </script>
 
 <template>
+  <PageBanner :src="photos.reader.src" :alt="photos.reader.alt" kicker="Organisers" title="Desk" lede="Open the stages, publish entries, and remove votes that do not belong." />
   <div class="wrap">
-    <p class="kicker">Organisers</p>
-    <h1 class="page-title">Desk</h1>
     <p v-if="demo" class="notice">Demo data. Removing a vote here changes only this browser, not a live competition.</p>
 
     <div class="tabbar" role="tablist" style="margin: 0.8rem 0">
@@ -262,5 +263,9 @@ function promote() {
       </div>
       <p class="hint">This preview is visible to admins before the results page is opened. Readers see it only after you turn “Results page” on.</p>
     </section>
+    <figure class="edition-close">
+      <img :src="photos.panel.src" :alt="photos.panel.alt" loading="lazy" />
+      <figcaption>Last edition · {{ photos.panel.caption }}</figcaption>
+    </figure>
   </div>
 </template>

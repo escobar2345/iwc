@@ -1,5 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import PageBanner from '../components/PageBanner.vue'
+import { photos } from '../content/photos.js'
 import { api } from '../lib/api.js'
 import { event } from '../content/event.js'
 import { session } from '../session.js'
@@ -17,9 +19,8 @@ onMounted(async () => {
 </script>
 
 <template>
+  <PageBanner :src="photos.audience.src" :alt="photos.audience.alt" :kicker="event.year" title="Results" lede="Published only when the desk opens this page." />
   <div class="wrap narrow">
-    <p class="kicker">{{ event.year }}</p>
-    <h1 class="page-title">Results</h1>
     <p v-if="failed" class="error">{{ failed }}</p>
     <template v-else-if="board && !board.published">
       <p class="lead">Results are planned for {{ event.dates[3].value }}. The desk has not published them yet.</p>

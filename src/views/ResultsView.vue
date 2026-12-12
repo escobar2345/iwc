@@ -19,6 +19,11 @@ onMounted(async () => {
   }
 })
 
+const daysLeft = computed(() => {
+  const target = new Date('2027-02-12T09:00:00+01:00').getTime()
+  return Math.max(0, Math.ceil((target - Date.now()) / 86400000))
+})
+
 const groups = computed(() => {
   const rows = board.value?.rows || []
   return CATEGORIES.map((cat) => ({
@@ -33,7 +38,23 @@ const groups = computed(() => {
   <div class="wrap narrow">
     <p v-if="failed" class="error">{{ failed }}</p>
     <template v-else-if="board && !board.published">
-      <p class="lead">Results are planned for {{ event.competitionDate }}. The desk has not published them yet.</p>
+      <article class="card countdown">
+        <b>{{ daysLeft }}</b>
+        <div>
+          <p class="kicker">Results coming</p>
+          <h2>{{ event.competitionDate }}</h2>
+          <p class="muted">Days until the competition date. The desk publishes this page when the table is ready.</p>
+        </div>
+      </article>
+      <div class="score-split">
+        <article class="card"><strong>{{ event.weights.judge }}%</strong><span class="hint">Judges</span><p class="hint">The panel scores on the rubric. Judges do not see one another's marks.</p></article>
+        <article class="card"><strong>{{ event.weights.vote }}%</strong><span class="hint">Paid votes</span><p class="hint">A vote counts after payment is verified. The desk sets how those votes become this share.</p></article>
+      </div>
+      <ol>
+        <li>Writers are published by the desk.</li>
+        <li>Supporters buy votes. Judges score in private.</li>
+        <li>The desk confirms the 60/40 table and opens this page.</li>
+      </ol>
       <p v-if="session.user?.role === 'admin'" class="notice">You are seeing the admin preview below. Readers will not see it until you open the results page.</p>
     </template>
     <p v-else-if="board?.published" class="lead">

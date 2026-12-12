@@ -12,6 +12,7 @@ import { toast } from '../toast.js'
 const router = useRouter()
 const loaded = ref(false)
 const locked = ref(false)
+const contestant = ref(null)
 const status = ref('draft')
 const busy = ref(false)
 const formError = ref('')
@@ -33,6 +34,7 @@ const over = computed(() => {
 
 onMounted(async () => {
   const data = await api.dashboard()
+  contestant.value = data.contestant
   if (data.entry) {
     form.title = data.entry.title
     form.category = data.entry.category || 'poem'
@@ -69,8 +71,44 @@ async function save(submit) {
 
 <template>
   <PageBanner :src="photos.leaning.src" :alt="photos.leaning.alt" kicker="One entry" :title="status === 'submitted' ? 'Update your entry' : 'Write your entry'" lede="A poem or a short story. Name the text it answers." />
-  <div class="wrap narrow">
-    <p v-if="!session.settings.submissionsOpen" class="notice">Submissions are closed.</p>
+  <div class="wrap">
+    <section v-if="!session.settings.submissionsOpen" class="closed-desk">
+      <div class="split">
+        <article class="card">
+          <p class="kicker">Submissions</p>
+          <h2>The desk is not taking new drafts on this page.</h2>
+          <p class="muted">IWC27 collects the piece when you register. This page opens again only if the desk turns a separate submission window on.</p>
+          <div class="score-split">
+            <article class="card"><strong>{{ session.settings.feeNaira ? `₦${Number(session.settings.feeNaira).toLocaleString('en-NG')}` : '₦3,000' }}</strong><span class="hint">Registration fee</span></article>
+            <article class="card"><strong>12 Feb</strong><span class="hint">Competition date</span></article>
+          </div>
+          <div class="cta-row">
+            <router-link class="btn btn-primary" to="/dashboard">Contestant dashboard</router-link>
+            <router-link class="btn btn-ghost" to="/register">Register</router-link>
+            <router-link class="btn btn-ghost" to="/rules">Rules</router-link>
+          </div>
+        </article>
+        <article v-if="contestant" class="card">
+          <p class="kicker">Your piece</p>
+          <h2>{{ contestant.title }}</h2>
+          <p class="hint">{{ contestant.code }} · {{ contestant.status.replaceAll('_', ' ') }}</p>
+          <div class="cta-row">
+            <router-link v-if="contestant.public" class="btn btn-primary" :to="`/contestants/${contestant.code}`">View entry</router-link>
+            <router-link class="btn btn-ghost" to="/dashboard">Share link</router-link>
+          </div>
+        </article>
+        <article v-else class="card">
+          <p class="kicker">No piece on file</p>
+          <h2>Start with registration</h2>
+          <p class="muted">The form asks for your institution, the category, and the writing together.</p>
+        </article>
+      </div>
+      <div class="mosaic" style="margin-top: 1rem" aria-hidden="true">
+        <figure><img :src="photos.leaning.src" alt="" /><figcaption>{{ photos.leaning.caption }}</figcaption></figure>
+        <figure><img :src="photos.mic.src" alt="" /><figcaption>{{ photos.mic.caption }}</figcaption></figure>
+        <figure><img :src="photos.hall.src" alt="" /><figcaption>{{ photos.hall.caption }}</figcaption></figure>
+      </div>
+    </section>
     <div v-else-if="locked" class="notice">
       This entry is {{ statusLabel(status).toLowerCase() }} and locked.
       <router-link v-if="status === 'published'" to="/dashboard"> See your vote link.</router-link>
@@ -113,7 +151,7 @@ async function save(submit) {
       </div>
       <p class="hint">Nothing is public until the desk publishes it. Saving a draft takes a submitted piece out of review.</p>
     </form>
-    <figure class="edition-close">
+    <figure v-if="session.settings.submissionsOpen" class="edition-close">
       <img :src="photos.audience.src" :alt="photos.audience.alt" loading="lazy" />
       <figcaption>Last edition · {{ photos.audience.caption }}</figcaption>
     </figure>

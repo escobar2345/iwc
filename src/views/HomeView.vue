@@ -2,7 +2,8 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../lib/api.js'
 import { event, steps, categories } from '../content/event.js'
-import { gallery } from '../content/photos.js'
+import LazyPhoto from '../components/LazyPhoto.vue'
+import { gallery, photos } from '../content/photos.js'
 import { session, onIwc } from '../session.js'
 const stats = ref({ entries: 0, votes: 0, writers: 0 })
 const featured = ref([])
@@ -52,7 +53,7 @@ onUnmounted(() => stop())
       <p class="lead">Rivers State University. The banner in the hall names Opolo among the sponsors. The theme line you can still read says the future, and the present.</p>
       <div class="gallery" tabindex="0" aria-label="Photographs from the last IWC">
         <figure v-for="shot in gallery" :key="shot.src">
-          <img :src="shot.src" :alt="shot.alt" loading="lazy" />
+          <LazyPhoto :src="shot.src" :alt="shot.alt" />
           <figcaption>{{ shot.caption }}</figcaption>
         </figure>
       </div>
@@ -74,6 +75,18 @@ onUnmounted(() => stop())
   </section>
 
   <div class="wrap">
+    <section class="section split">
+      <blockquote class="pull">
+        <p>Infinity is not the sky. It is the next line.</p>
+        <footer>From a published IWC27 entry</footer>
+      </blockquote>
+      <div class="mosaic">
+        <figure><img :src="photos.host.src" :alt="photos.host.alt" /><figcaption>{{ photos.host.caption }}</figcaption></figure>
+        <figure><img :src="photos.mic.src" :alt="photos.mic.alt" /><figcaption>{{ photos.mic.caption }}</figcaption></figure>
+        <figure><img :src="photos.panel.src" :alt="photos.panel.alt" /><figcaption>{{ photos.panel.caption }}</figcaption></figure>
+      </div>
+    </section>
+
     <section class="section">
       <h2>Four categories</h2>
       <div class="cards four">

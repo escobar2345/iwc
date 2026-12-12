@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../lib/api.js'
 import { event, steps, categories } from '../content/event.js'
-import { gallery, photos } from '../content/photos.js'
+import { gallery } from '../content/photos.js'
 import { session, onIwc } from '../session.js'
 const stats = ref({ entries: 0, votes: 0, writers: 0 })
 const featured = ref([])
@@ -25,10 +25,8 @@ onUnmounted(() => stop())
 
 <template>
   <section class="hero">
-    <img class="hero-photo" :src="photos.host.src" :alt="photos.host.alt" />
-    <div class="hero-shade" aria-hidden="true"></div>
     <div class="hero-inner">
-      <p class="eyebrow">{{ event.short }} {{ event.year }} · {{ event.place }}</p>
+      <p class="eyebrow"><span class="gold-rule" aria-hidden="true"></span>{{ event.short }} {{ event.year }} · {{ event.place }}</p>
       <h1>{{ event.tagline }}</h1>
       <p class="dek">IWC27, for students of Nigerian tertiary institutions. The hall behind this page is the last edition, at Rivers State University.</p>
       <div class="cta-row">
@@ -61,11 +59,9 @@ onUnmounted(() => stop())
     </section>
   </div>
 
-  <section class="photo-band">
-    <img :src="photos.hall.src" :alt="photos.hall.alt" />
-    <div class="photo-band-shade" aria-hidden="true"></div>
-    <div class="band-copy">
-      <p class="eyebrow">How it works</p>
+  <section class="section wrap">
+    <div>
+      <p class="eyebrow"><span class="gold-rule" aria-hidden="true"></span>How it works</p>
       <h2>Four steps. One piece.</h2>
       <div class="steps" style="margin-top: 1rem">
         <article v-for="step in steps" :key="step.n" class="card step">
@@ -79,10 +75,10 @@ onUnmounted(() => stop())
 
   <div class="wrap">
     <section class="section">
-      <h2>Two categories</h2>
-      <div class="cards two">
+      <h2>Four categories</h2>
+      <div class="cards four">
         <article v-for="cat in categories" :key="cat.id" class="card">
-          <p class="kicker">{{ cat.id === 'poem' ? 'Verse' : 'Prose' }}</p>
+          <p class="kicker">Category</p>
           <h3>{{ cat.title }}</h3>
           <p class="muted">{{ cat.text }}</p>
         </article>
@@ -91,7 +87,7 @@ onUnmounted(() => stop())
 
     <section class="section split">
       <div>
-        <h2>This December</h2>
+        <h2>The calendar</h2>
         <dl class="timeline">
           <div v-for="d in event.dates" :key="d.label">
             <dt>{{ d.label }}</dt>

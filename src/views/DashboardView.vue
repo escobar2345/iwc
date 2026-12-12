@@ -46,7 +46,11 @@ const link = () => data.value?.contestant ? `${location.origin}/contestants/${da
     </section>
     <section v-if="data.certificates.length" class="section">
       <h2>Certificates</h2>
-      <p v-for="c in data.certificates" :key="c.code"><router-link :to="`/certificate/verify/${c.code}`">{{ c.award }} · {{ c.code }}</router-link></p>
+      <article v-for="c in data.certificates" :key="c.code" class="card person">
+        <p class="kicker">Certificate</p>
+        <h3>{{ c.award }}</h3>
+        <router-link :to="`/certificate/verify/${c.code}`">{{ c.code }}</router-link>
+      </article>
     </section>
   </div>
 </template>

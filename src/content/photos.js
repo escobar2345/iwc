@@ -76,3 +76,40 @@ export const gallery = [
   photos.reader,
   photos.quiet,
 ]
+
+/**
+ * The twelve named screens each get a different photograph.
+ * Further pages reuse a shot, with a different crop so the hall does not repeat as the same frame.
+ */
+const routePhoto = {
+  home: photos.host, // iwc-04
+  about: photos.audience, // iwc-03
+  rules: photos.hall, // iwc-02
+  register: photos.mic, // iwc-12
+  submit: photos.leaning, // iwc-11
+  contestant: photos.attentive, // iwc-05 entry and vote
+  results: photos.frontRow, // iwc-07
+  consent: photos.quiet, // iwc-09
+  login: photos.hallListener, // iwc-01
+  dashboard: photos.lanyard, // iwc-06
+  judge: photos.panel, // iwc-08
+  admin: photos.reader, // iwc-10
+  contestants: { ...photos.lanyard, position: 'center 82%' },
+  edition: { ...photos.lanyard, position: 'center 15%' },
+  categories: { ...photos.leaning, position: 'center 70%' },
+  how: { ...photos.hall, position: 'center 78%' },
+  faq: { ...photos.quiet, position: 'center 35%' },
+  news: { ...photos.audience, position: 'center 20%' },
+  sponsors: { ...photos.host, position: 'center 55%' },
+  gallery: { ...photos.panel, position: 'center 25%' },
+  judges: { ...photos.panel, position: 'center 60%' },
+  contact: { ...photos.hallListener, position: 'center 40%' },
+  terms: { ...photos.hall, position: 'center 18%' },
+  privacy: { ...photos.reader, position: 'center 30%' },
+  verify: { ...photos.frontRow, position: 'center 12%' },
+  missing: { ...photos.attentive, position: 'center 45%' },
+}
+
+export function photoFor(name) {
+  return routePhoto[name] || photos.hallListener
+}

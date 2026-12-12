@@ -40,7 +40,7 @@ async function pay() {
 
 <template>
   <PageBanner v-if="row" :src="photos.attentive.src" :alt="photos.attentive.alt" :kicker="`${categoryLabel(row.category)} · ${row.code}`" :title="row.title" />
-  <div v-if="row" class="wrap">
+  <div v-if="row" class="wrap read-layout">
     <p class="by">{{ row.fullName }} · {{ row.institution }} · {{ row.state }}</p>
     <div class="prose">{{ row.body }}</div>
     <aside class="card vote-card" style="margin-top: 1rem; padding: 1rem">

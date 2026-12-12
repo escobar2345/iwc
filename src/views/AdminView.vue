@@ -93,8 +93,10 @@ onMounted(load)
       </label>
       <label class="field"><span class="label">Judge weight</span><input v-model.number="edition.judgeWeight" type="number" step="0.05" min="0" max="1" @change="edition.voteWeight = Math.round((1 - edition.judgeWeight) * 100) / 100" /></label>
       <button class="btn btn-primary" type="button" @click="act(() => api.updateEdition(edition))">Save edition</button>
-      <h2 style="margin-top: 1rem">Rubric</h2>
-      <p v-for="r in rubric" :key="r.key" class="hint">{{ r.label }} · max {{ r.max }}</p>
+      <h2 style="margin-top: 1.4rem">Rubric</h2>
+      <ol>
+        <li v-for="r in rubric" :key="r.key"><strong>{{ r.label }}.</strong> {{ r.max }} points</li>
+      </ol>
       <p class="hint">This rubric is a working default. The brief says the organiser still has to supply the approved criteria.</p>
     </section>
 

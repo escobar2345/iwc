@@ -3,6 +3,9 @@ import { session } from './session.js'
 import HomeView from './views/HomeView.vue'
 import RegisterView from './views/RegisterView.vue'
 import LoginView from './views/LoginView.vue'
+import ForgotView from './views/ForgotView.vue'
+import ResetView from './views/ResetView.vue'
+import PayReturnView from './views/PayReturnView.vue'
 import RulesView from './views/RulesView.vue'
 import ConsentView from './views/ConsentView.vue'
 import EntriesView from './views/EntriesView.vue'
@@ -24,6 +27,9 @@ const router = createRouter({
     { path: '/', name: 'home', component: HomeView, meta: { title: 'IWC 2026' } },
     { path: '/register', name: 'register', component: RegisterView, meta: { title: 'Register' } },
     { path: '/login', name: 'login', component: LoginView, meta: { title: 'Sign in' } },
+    { path: '/forgot', name: 'forgot', component: ForgotView, meta: { title: 'Reset password' } },
+    { path: '/reset', name: 'reset', component: ResetView, meta: { title: 'New password' } },
+    { path: '/pay/return', name: 'pay-return', component: PayReturnView, meta: { title: 'Payment' } },
     { path: '/rules', name: 'rules', component: RulesView, meta: { title: 'Rules' } },
     { path: '/consent', name: 'consent', component: ConsentView, meta: { title: 'Consent' } },
     { path: '/about', name: 'about', component: InfoView, meta: { title: 'About' } },

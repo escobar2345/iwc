@@ -14,6 +14,7 @@ const edition = ref(null)
 const rubric = ref([])
 const board = ref(null)
 const audit = ref([])
+const messages = ref([])
 const demo = api.mode === 'demo'
 
 async function load() {
@@ -23,6 +24,7 @@ async function load() {
   rubric.value = await api.rubric()
   board.value = await api.results({ preview: true })
   audit.value = await api.auditLog()
+  messages.value = await api.listMessages()
 }
 async function act(fn) {
   try { await fn(); await load() } catch (err) { toast(err.message) }
@@ -35,7 +37,7 @@ onMounted(load)
   <div class="wrap">
     <p v-if="demo" class="notice">Demo data in this browser. Payments marked demo are not Paystack receipts.</p>
     <div class="tabbar" style="margin: 0.8rem 0">
-      <button v-for="t in ['overview', 'people', 'payments', 'results', 'settings', 'audit']" :key="t" type="button" :class="{ on: tab === t }" @click="tab = t">{{ t }}</button>
+      <button v-for="t in ['overview', 'people', 'payments', 'results', 'messages', 'settings', 'audit']" :key="t" type="button" :class="{ on: tab === t }" @click="tab = t">{{ t }}</button>
     </div>
 
     <section v-if="tab === 'overview' && edition">
@@ -46,6 +48,7 @@ onMounted(load)
         <div class="stat"><b>{{ naira(payments.filter(p => p.status === 'successful').reduce((s, p) => s + p.amount, 0)) }}</b><span>Verified takings</span></div>
       </div>
       <button class="card toggle" type="button" @click="act(() => api.updateEdition({ registrationOpen: !edition.registrationOpen }))"><span>Registration</span><b :class="edition.registrationOpen ? 'on' : 'off'">{{ edition.registrationOpen ? 'Open' : 'Closed' }}</b></button>
+      <button class="card toggle" type="button" @click="act(() => api.updateEdition({ submissionsOpen: !edition.submissionsOpen }))"><span>Submissions</span><b :class="edition.submissionsOpen ? 'on' : 'off'">{{ edition.submissionsOpen ? 'Open' : 'Closed' }}</b></button>
       <button class="card toggle" type="button" @click="act(() => api.updateEdition({ votingOpen: !edition.votingOpen }))"><span>Voting</span><b :class="edition.votingOpen ? 'on' : 'off'">{{ edition.votingOpen ? 'Open' : 'Closed' }}</b></button>
       <button class="card toggle" type="button" @click="act(() => api.updateEdition({ resultsPublished: !edition.resultsPublished }))"><span>Results page</span><b :class="edition.resultsPublished ? 'on' : 'off'">{{ edition.resultsPublished ? 'Public' : 'Hidden' }}</b></button>
       <button class="card toggle" type="button" @click="act(() => api.updateEdition({ showVoteCounts: !edition.showVoteCounts }))"><span>Live vote totals</span><b :class="edition.showVoteCounts ? 'on' : 'off'">{{ edition.showVoteCounts ? 'Shown' : 'Hidden' }}</b></button>
@@ -84,6 +87,15 @@ onMounted(load)
       </article>
     </section>
 
+    <section v-else-if="tab === 'messages'">
+      <article v-for="m in messages" :key="m.id" class="card person">
+        <strong>{{ m.name }}</strong>
+        <p class="hint">{{ m.email }} · {{ m.createdAt }}</p>
+        <p>{{ m.message }}</p>
+      </article>
+      <p v-if="!messages.length" class="notice">No messages yet.</p>
+    </section>
+
     <section v-else-if="tab === 'settings' && edition">
       <label class="field"><span class="label">Theme</span><input v-model="edition.theme" /></label>
       <label class="field"><span class="label">Registration fee (naira)</span><input v-model.number="edition.feeNaira" type="number" /></label>
@@ -92,7 +104,7 @@ onMounted(load)
         <select v-model="edition.voteMethod"><option value="leader">Share of the leading total</option><option value="pool">Share of all votes</option></select>
       </label>
       <label class="field"><span class="label">Judge weight</span><input v-model.number="edition.judgeWeight" type="number" step="0.05" min="0" max="1" @change="edition.voteWeight = Math.round((1 - edition.judgeWeight) * 100) / 100" /></label>
-      <button class="btn btn-primary" type="button" @click="act(() => api.updateEdition(edition))">Save edition</button>
+      <button class="btn btn-primary" type="button" @click="act(() => api.updateEdition({ ...edition, prizes: edition.prizes.map((p) => ({ ...p })) }))">Save edition</button>
       <h2 style="margin-top: 1.4rem">Rubric</h2>
       <ol>
         <li v-for="r in rubric" :key="r.key"><strong>{{ r.label }}.</strong> {{ r.max }} points</li>

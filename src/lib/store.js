@@ -1,9 +1,12 @@
 import { CATEGORIES, defaultEdition, defaultRubric } from '../content/edition.js'
 import { createError } from './errors.js'
 import { rankContestants } from './scoring.js'
-import { normalEmail, phoneDigits } from './text.js'
+import { ageYears, normalEmail, phoneDigits } from './text.js'
 
-function clone(v) { return v == null ? v : structuredClone(v) }
+function clone(v) {
+  if (v == null) return v
+  return JSON.parse(JSON.stringify(v))
+}
 function uid() { return crypto.randomUUID() }
 
 export function emptyState() {
@@ -15,6 +18,7 @@ export function emptyState() {
     votes: [],
     scores: [],
     certificates: [],
+    messages: [],
     news: [],
     faqs: [],
     partners: [],
@@ -31,6 +35,7 @@ export function createStore(initial, { now = () => new Date() } = {}) {
   const state = clone(initial || emptyState())
   state.edition = { ...defaultEdition(), ...(state.edition || {}) }
   if (!state.rubric?.length) state.rubric = defaultRubric()
+  if (!Array.isArray(state.messages)) state.messages = []
   let actorId = null
   const listeners = new Set()
 
@@ -90,6 +95,14 @@ export function createStore(initial, { now = () => new Date() } = {}) {
     const words = String(input.body || '').trim().split(/\s+/).filter(Boolean).length
     if (words < 20) fields.body = 'The entry needs at least 20 words. Official length limits are not fixed in the brief; the desk can set them.'
     if (!input.acceptRules || !input.acceptPrivacy) fields.consent = 'Accept the rules and the privacy notice.'
+    const age = ageYears(input.dateOfBirth)
+    if (age == null) fields.dateOfBirth = 'Enter your date of birth.'
+    else if (age < 16) fields.dateOfBirth = 'Writers must be at least 16.'
+    else if (age < 18) {
+      if (String(input.guardianName || '').trim().length < 3) fields.guardianName = 'Enter a parent or guardian’s name.'
+      if (phoneDigits(input.guardianPhone).length < 10) fields.guardianPhone = 'Enter the guardian’s phone number.'
+      if (!input.guardianConsent) fields.guardianConsent = 'A parent or guardian must consent.'
+    }
     if (!state.edition.registrationOpen) fields.form = 'Registration is closed.'
     if (Object.keys(fields).length) throw createError(fields.form || Object.values(fields)[0], 'VALIDATION', { fields })
     if (state.users.some((u) => u.email === email)) {
@@ -104,6 +117,8 @@ export function createStore(initial, { now = () => new Date() } = {}) {
       id, email, role: 'contestant', fullName: input.fullName.trim(), phone: input.phone.trim(),
       institution: input.institution.trim(), department: input.department.trim(), level: input.level,
       state: input.state, bio: String(input.bio || '').trim(), createdAt: stamp,
+      dateOfBirth: input.dateOfBirth, guardianName: String(input.guardianName || '').trim(),
+      guardianPhone: String(input.guardianPhone || '').trim(),
     })
     const contestant = {
       id: uid(), userId: id, code, slug: code.toLowerCase(), category: input.category,
@@ -155,6 +170,28 @@ export function createStore(initial, { now = () => new Date() } = {}) {
     audit('payment.registration', pay.ref)
     emit({ type: 'profile' })
     return { payment: clone(pay), contestant: clone(c) }
+  }
+
+  function saveEntry(input) {
+    const me = requireActor()
+    if (!state.edition.submissionsOpen) throw createError('Submissions are closed.', 'CLOSED')
+    const c = state.contestants.find((x) => x.userId === me.id)
+    if (!c) throw createError('Register before you edit an entry.', 'NOT_FOUND')
+    if (['published', 'disqualified', 'withdrawn'].includes(c.status)) throw createError('This entry is locked.', 'LOCKED')
+    const fields = {}
+    if (!CATEGORIES.some((cat) => cat.id === input.category)) fields.category = 'Choose a category.'
+    if (String(input.title || '').trim().length < 2) fields.title = 'Give the entry a title.'
+    const words = String(input.body || '').trim().split(/\s+/).filter(Boolean).length
+    if (words < 20) fields.body = 'The entry needs at least 20 words.'
+    if (Object.keys(fields).length) throw createError(Object.values(fields)[0], 'VALIDATION', { fields })
+    c.category = input.category
+    c.title = input.title.trim()
+    c.body = input.body
+    if (c.status !== 'payment_pending') c.status = 'submitted'
+    c.public = false
+    audit('entry.save', c.code)
+    emit({ type: 'entry' })
+    return publicContestant(c)
   }
 
   function purchaseVotes({ contestantId, units, buyerName, buyerEmail, ref: givenRef }) {
@@ -303,9 +340,11 @@ export function createStore(initial, { now = () => new Date() } = {}) {
       const contestant = state.contestants.find((c) => c.userId === me.id) || null
       const payments = state.payments.filter((p) => p.userId === me.id)
       const certificates = state.certificates.filter((c) => c.userId === me.id && !c.revoked)
-      return { profile: current(), contestant: contestant ? publicContestant(contestant) : null, payments: clone(payments), certificates: clone(certificates), edition: clone(state.edition) }
+      const row = contestant ? publicContestant(contestant) : null
+      return { profile: current(), contestant: row, entry: row, payments: clone(payments), certificates: clone(certificates), edition: clone(state.edition) }
     },
     confirmRegistrationPayment,
+    saveEntry,
     purchaseVotes,
     judgeQueue() {
       const me = requireActor()
@@ -409,6 +448,34 @@ export function createStore(initial, { now = () => new Date() } = {}) {
       emit({ type: 'settings' })
     },
     page(key) { return state.pages[key] || '' },
+    sendMessage({ name, email, message }) {
+      const cleanEmail = normalEmail(email)
+      if (String(name || '').trim().length < 2) throw createError('Enter your name.', 'VALIDATION')
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw createError('Enter a valid email.', 'VALIDATION')
+      if (String(message || '').trim().length < 8) throw createError('Write a short message.', 'VALIDATION')
+      const row = { id: uid(), name: name.trim(), email: cleanEmail, message: message.trim(), createdAt: iso(), read: false }
+      state.messages.unshift(row)
+      audit('message', cleanEmail)
+      emit({ type: 'message' })
+      return clone(row)
+    },
+    listMessages() { requireAdmin(); return clone(state.messages) },
+    requestPasswordReset(email) {
+      const user = state.users.find((u) => u.email === normalEmail(email))
+      if (!user) return { sent: true }
+      user.resetToken = uid()
+      emit({ type: 'profile' })
+      return { sent: true, demoToken: user.resetToken }
+    },
+    updatePassword({ token, password }) {
+      if (String(password || '').length < 8) throw createError('Use at least 8 characters.', 'VALIDATION')
+      const user = state.users.find((u) => u.resetToken && u.resetToken === token)
+      if (!user) throw createError('This reset link is not valid.', 'AUTH')
+      user.password = String(password)
+      user.resetToken = null
+      emit({ type: 'auth' })
+      return { updated: true }
+    },
     addNews(post) {
       requireAdmin()
       state.news.unshift({ id: uid(), slug: post.slug, title: post.title, body: post.body, status: post.status || 'published', publishedAt: iso() })

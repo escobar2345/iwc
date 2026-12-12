@@ -26,6 +26,11 @@ const statusLabel = computed(() => status.value.replaceAll('_', ' '))
 async function pay() {
   busy.value = true
   try {
+    const checkout = await api.startCheckout({ kind: 'registration', email: data.value.profile.email })
+    if (!checkout.demo && checkout.authorizationUrl) {
+      window.location.href = checkout.authorizationUrl
+      return
+    }
     await api.confirmRegistrationPayment()
     toast('Demo payment verified. Your entry is submitted for review.')
     await load()
@@ -65,7 +70,7 @@ const whatsApp = computed(() => {
         <div class="cta-row">
           <router-link v-if="contestant.public" class="btn btn-primary" :to="`/contestants/${contestant.code}`">View entry</router-link>
           <router-link class="btn btn-ghost" to="/submit">Edit or submit</router-link>
-          <button v-if="status === 'payment_pending'" class="btn btn-gold" type="button" :disabled="busy" @click="pay">Pay {{ naira(data.edition.feeNaira) }} in demo</button>
+          <button v-if="status === 'payment_pending'" class="btn btn-gold" type="button" :disabled="busy" @click="pay">{{ api.mode === 'demo' ? `Pay ${naira(data.edition.feeNaira)} in demo` : `Pay ${naira(data.edition.feeNaira)}` }}</button>
         </div>
         <p v-if="status === 'payment_pending'" class="hint">Demo mode records a verified payment in this browser. Live payments go through Paystack and are credited only after the server webhook.</p>
       </article>

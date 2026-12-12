@@ -86,7 +86,7 @@ async function go(email, password, ignoreNext = false) {
       </label>
       <button class="btn btn-primary btn-block" :disabled="busy" type="submit">{{ busy ? 'Please wait…' : 'Sign in' }}</button>
     </form>
-    <p class="hint" style="margin-top: 1rem">New here? <router-link to="/register">Register</router-link>.</p>
+    <p class="hint" style="margin-top: 1rem">New here? <router-link to="/register">Register</router-link>. <router-link to="/forgot">Forgot password</router-link>.</p>
     <figure class="edition-close">
       <img :src="photos.lanyard.src" :alt="photos.lanyard.alt" loading="lazy" />
       <figcaption>Last edition · {{ photos.lanyard.caption }}</figcaption>

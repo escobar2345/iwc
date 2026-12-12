@@ -21,6 +21,7 @@ export function defaultEdition() {
     registrationOpens: '2026-08-03',
     registrationCloses: '2026-10-03',
     registrationOpen: true,
+    submissionsOpen: true,
     votingOpen: true,
     votingOpens: '2027-01-20',
     votingCloses: '2027-02-08',

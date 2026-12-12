@@ -10,9 +10,14 @@ import { session } from '../session.js'
 import { toast } from '../toast.js'
 
 const contact = ref({ name: '', email: '', message: '' })
-function sendNote() {
-  toast(`This preview cannot deliver mail. The desk address is still a placeholder: ${session.settings.contactEmail}`)
-  contact.value = { name: '', email: '', message: '' }
+async function sendNote() {
+  try {
+    await api.sendMessage(contact.value)
+    toast(`Message stored for the desk. You can also write to ${session.settings.contactEmail}.`)
+    contact.value = { name: '', email: '', message: '' }
+  } catch (err) {
+    toast(err.message)
+  }
 }
 
 const route = useRoute()

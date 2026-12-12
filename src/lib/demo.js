@@ -76,8 +76,21 @@ export function createDemoApi() {
     async listPublic() { return store.listPublic() },
     async getByCode(code) { return store.getByCode(code) },
     async dashboard() { return store.dashboard() },
-    async confirmRegistrationPayment() { return store.confirmRegistrationPayment() },
+    async confirmRegistrationPayment(ref) { return store.confirmRegistrationPayment(ref) },
+    async saveEntry(input) { return store.saveEntry(input) },
     async purchaseVotes(input) { return store.purchaseVotes(input) },
+    async startCheckout(input) {
+      const ref = input.reference || `DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
+      return { demo: true, reference: ref, authorizationUrl: null, kind: input.kind }
+    },
+    async verifyCheckout(reference) {
+      const pay = store.dump().payments.find((p) => p.ref === reference)
+      return { ok: pay?.status === 'successful', reference }
+    },
+    async sendMessage(input) { return store.sendMessage(input) },
+    async listMessages() { return store.listMessages() },
+    async requestPasswordReset(email) { return store.requestPasswordReset(email) },
+    async updatePassword(input) { return store.updatePassword(input) },
     async judgeQueue() { return store.judgeQueue() },
     async saveScore(input) { return store.saveScore(input) },
     async finaliseMyScores() { return store.finaliseMyScores() },

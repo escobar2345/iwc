@@ -25,13 +25,24 @@ async function load() {
 }
 onMounted(load)
 watch(() => route.params.code, load)
-onIwc((ev) => { if (!ev || ev.type === 'vote') load() })
+onIwc((ev) => { if (!ev || ev.type === 'vote' || ev.type === 'hydrate') load() })
 
 async function pay() {
   error.value = ''
   busy.value = true
   try {
-    const res = await api.purchaseVotes({ contestantId: row.value.id, units: Number(units.value), buyerName: buyerName.value, buyerEmail: buyerEmail.value })
+    const checkout = await api.startCheckout({
+      kind: 'voting', contestantId: row.value.id, units: Number(units.value),
+      email: buyerEmail.value, name: buyerName.value,
+    })
+    if (!checkout.demo && checkout.authorizationUrl) {
+      window.location.href = checkout.authorizationUrl
+      return
+    }
+    const res = await api.purchaseVotes({
+      contestantId: row.value.id, units: Number(units.value),
+      buyerName: buyerName.value, buyerEmail: buyerEmail.value, ref: checkout.reference,
+    })
     toast(res.duplicate ? 'That payment was already credited.' : 'Demo payment verified. Votes credited.')
     await load()
   } catch (err) { error.value = err.message } finally { busy.value = false }
@@ -53,7 +64,7 @@ async function pay() {
         <label class="field"><span class="label">Email for the receipt</span><input v-model="buyerEmail" type="email" /></label>
         <label class="field"><span class="label">Number of votes</span><input v-model.number="units" type="number" min="1" max="200" /></label>
         <p class="hint">{{ units }} × {{ naira(session.settings.voteUnitPrice) }} = {{ naira(units * (session.settings.voteUnitPrice || 0)) }}. The unit price is a desk setting. The brief does not fix it.</p>
-        <button class="btn btn-primary btn-block" :disabled="busy" @click="pay">{{ busy ? 'Checking…' : 'Pay in demo and credit votes' }}</button>
+        <button class="btn btn-primary btn-block" :disabled="busy" @click="pay">{{ busy ? 'Checking…' : api.mode === 'demo' ? 'Pay in demo and credit votes' : 'Pay with Paystack' }}</button>
         <p class="hint">Live votes are credited only after Paystack confirms the payment on the server. A browser success message is not enough.</p>
         <p v-if="error" class="error">{{ error }}</p>
       </template>

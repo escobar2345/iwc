@@ -28,6 +28,15 @@ export function initials(name) {
   return out || 'IW'
 }
 
+export function ageYears(dateOfBirth, now = new Date()) {
+  const dob = new Date(`${dateOfBirth}T00:00:00`)
+  if (!dateOfBirth || Number.isNaN(dob.getTime())) return null
+  let age = now.getFullYear() - dob.getFullYear()
+  const month = now.getMonth() - dob.getMonth()
+  if (month < 0 || (month === 0 && now.getDate() < dob.getDate())) age -= 1
+  return age
+}
+
 export function categoryLabel(category) {
   return {
     poetry: 'Poetry',

@@ -9,7 +9,7 @@ const form = {
   fullName: 'Amaka Obi', email: 'amaka@test.dev', password: 'password1', phone: '+2348011122233',
   institution: 'University of Port Harcourt', department: 'English', level: '200', state: 'Rivers',
   category: 'poetry', title: 'A Margin', body: Array.from({ length: 30 }, () => 'word').join(' '),
-  acceptRules: true, acceptPrivacy: true,
+  acceptRules: true, acceptPrivacy: true, dateOfBirth: '2004-03-12',
 }
 
 test('seed uses IWC27 weights and paid votes', () => {
@@ -56,4 +56,36 @@ test('rubric weights must sum to 1', () => {
 test('provisional rubric is four criteria totalling 100', () => {
   const rubric = defaultRubric()
   assert.equal(rubric.reduce((s, r) => s + r.max, 0), 100)
+})
+
+test('under 16 is refused and 16 needs a guardian', () => {
+  const store = createStore(buildSeed())
+  assert.throws(() => store.signUp({ ...form, email: 'young@test.dev', dateOfBirth: '2015-01-01' }), /at least 16/)
+  assert.throws(() => store.signUp({ ...form, email: 'teen@test.dev', dateOfBirth: '2010-06-01' }), /guardian/i)
+  store.signUp({ ...form, email: 'teen@test.dev', dateOfBirth: '2010-06-01', guardianName: 'Ngozi Obi', guardianPhone: '+2348011100000', guardianConsent: true })
+  assert.equal(store.dashboard().contestant.status, 'payment_pending')
+})
+
+test('save entry uses the four categories and a reactive edition patch can be saved', () => {
+  const store = createStore(buildSeed())
+  store.signUp(form)
+  const saved = store.saveEntry({ category: 'essay', title: 'A Longer Margin', body: Array.from({ length: 30 }, () => 'word').join(' ') })
+  assert.equal(saved.category, 'essay')
+  assert.equal(saved.status, 'payment_pending')
+  store.signIn({ email: 'admin@iwc.demo', password: 'demo1234' })
+  const edition = store.edition()
+  const proxy = new Proxy({ ...edition, prizes: edition.prizes.map((p) => ({ ...p })), theme: 'Ink and Infinity' }, {})
+  const next = store.updateEdition(proxy)
+  assert.equal(next.theme, 'Ink and Infinity')
+  assert.equal(next.submissionsOpen, true)
+})
+
+test('the same vote reference is not credited twice', () => {
+  const store = createStore(buildSeed())
+  const id = store.getByCode('IWC27-0001').id
+  const first = store.purchaseVotes({ contestantId: id, units: 2, buyerName: 'Seyi', buyerEmail: 'seyi@test.dev', ref: 'PSK-REF' })
+  const again = store.purchaseVotes({ contestantId: id, units: 2, buyerName: 'Seyi', buyerEmail: 'seyi@test.dev', ref: 'PSK-REF' })
+  assert.equal(first.duplicate, false)
+  assert.equal(again.duplicate, true)
+  assert.equal(store.getByCode('IWC27-0001').voteUnits, 50)
 })

@@ -74,6 +74,11 @@ onUnmounted(() => stop())
     </div>
   </section>
 
+  <section class="photo-break">
+    <img :src="photos.hall.src" :alt="photos.hall.alt" />
+    <p>The hall, still in the frame.</p>
+  </section>
+
   <div class="wrap">
     <section class="section split">
       <blockquote class="pull">

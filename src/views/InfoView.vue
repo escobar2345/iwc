@@ -116,18 +116,15 @@ onMounted(async () => {
   </template>
   <template v-else-if="route.name === 'judges'">
     <PageBanner :src="photos.panel.src" :alt="photos.panel.alt" kicker="Judges" title="The panel" lede="Public profiles appear here only when the desk approves them." />
-    <div class="wrap">
-      <div class="cards three">
-        <article v-for="(seat, i) in ['Chair', 'Panel', 'Panel']" :key="i" class="card seat">
-          <div class="avatar" aria-hidden="true">—</div>
-          <div>
-            <p class="kicker">{{ seat }}</p>
-            <h2>Awaiting the desk</h2>
-            <p class="hint">No public name, portrait, or citation until the desk approves a profile.</p>
-          </div>
-        </article>
-      </div>
-      <p class="notice">These seats are empty on purpose. They are not a list of this year's judges.</p>
+    <div class="wrap narrow">
+      <article class="card announce">
+        <img :src="photos.panel.src" :alt="photos.panel.alt" />
+        <div>
+          <p class="kicker">IWC27</p>
+          <h2>Judges to be announced</h2>
+          <p class="muted">Public profiles appear here when the desk approves them. No names are listed until then.</p>
+        </div>
+      </article>
     </div>
   </template>
   <template v-else-if="route.name === 'contact'">

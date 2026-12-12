@@ -28,6 +28,10 @@ import { categories, event } from '../content/event.js'
     </ul>
     <p>A disqualified entry leaves the public list. The writer is told through the dashboard status.</p>
 
+    <section class="photo-break">
+      <img :src="photos.hall.src" :alt="photos.hall.alt" />
+      <p>The same hall the rules were written for.</p>
+    </section>
     <div class="cta-row">
       <router-link class="btn btn-primary" to="/register">Register</router-link>
       <router-link class="btn btn-ghost" to="/consent">Consent notice</router-link>

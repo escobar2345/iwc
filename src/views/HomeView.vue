@@ -1,15 +1,15 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../lib/api.js'
-import { event, faqs, steps, categories } from '../content/event.js'
+import { event, steps, categories } from '../content/event.js'
+import LazyPhoto from '../components/LazyPhoto.vue'
+import { gallery, photos } from '../content/photos.js'
 import { session, onIwc } from '../session.js'
-import EntryCard from '../components/EntryCard.vue'
-
 const stats = ref({ entries: 0, votes: 0, writers: 0 })
 const featured = ref([])
 
 async function load() {
-  const [s, entries] = await Promise.all([api.stats(), api.listPublished()])
+  const [s, entries] = await Promise.all([api.stats(), api.listPublic()])
   stats.value = s
   featured.value = entries.slice(0, 3)
 }
@@ -27,16 +27,15 @@ onUnmounted(() => stop())
 <template>
   <section class="hero">
     <div class="hero-inner">
-      <p class="eyebrow">{{ event.short }} {{ event.year }} · {{ event.place }} · {{ event.theme }}</p>
+      <p class="eyebrow"><span class="gold-rule" aria-hidden="true"></span>{{ event.short }} {{ event.year }} · {{ event.place }}</p>
       <h1>{{ event.tagline }}</h1>
-      <p class="dek">{{ event.dek }}</p>
+      <p class="dek">IWC27, for students of Nigerian tertiary institutions. The hall behind this page is the last edition, at Rivers State University.</p>
       <div class="cta-row">
         <router-link class="btn btn-gold" to="/register">Register to enter</router-link>
         <router-link class="btn btn-ghost-light" to="/entries">Read and vote</router-link>
       </div>
       <div class="pills">
         <span class="pill" :class="{ off: !session.settings.registrationOpen }">Registration {{ session.settings.registrationOpen ? 'open' : 'closed' }}</span>
-        <span class="pill" :class="{ off: !session.settings.submissionsOpen }">Submissions {{ session.settings.submissionsOpen ? 'open' : 'closed' }}</span>
         <span class="pill" :class="{ off: !session.settings.votingOpen }">Voting {{ session.settings.votingOpen ? 'open' : 'closed' }}</span>
       </div>
     </div>
@@ -50,21 +49,54 @@ onUnmounted(() => stop())
     </div>
 
     <section class="section">
-      <h2>How it works</h2>
-      <div class="steps">
+      <h2>Last edition</h2>
+      <p class="lead">Rivers State University. The banner in the hall names Opolo among the sponsors. The theme line you can still read says the future, and the present.</p>
+      <div class="gallery" tabindex="0" aria-label="Photographs from the last IWC">
+        <figure v-for="shot in gallery" :key="shot.src">
+          <LazyPhoto :src="shot.src" :alt="shot.alt" />
+          <figcaption>{{ shot.caption }}</figcaption>
+        </figure>
+      </div>
+    </section>
+  </div>
+
+  <section class="section wrap">
+    <div>
+      <p class="eyebrow"><span class="gold-rule" aria-hidden="true"></span>How it works</p>
+      <h2>Four steps. One piece.</h2>
+      <div class="steps" style="margin-top: 1rem">
         <article v-for="step in steps" :key="step.n" class="card step">
           <div class="n">{{ step.n }}</div>
           <h3>{{ step.title }}</h3>
           <p class="muted">{{ step.text }}</p>
         </article>
       </div>
+    </div>
+  </section>
+
+  <section class="photo-break">
+    <img :src="photos.hall.src" :alt="photos.hall.alt" />
+    <p>The hall, still in the frame.</p>
+  </section>
+
+  <div class="wrap">
+    <section class="section split">
+      <blockquote class="pull">
+        <p>Infinity is not the sky. It is the next line.</p>
+        <footer>From a published IWC27 entry</footer>
+      </blockquote>
+      <div class="mosaic">
+        <figure><img :src="photos.host.src" :alt="photos.host.alt" /><figcaption>{{ photos.host.caption }}</figcaption></figure>
+        <figure><img :src="photos.mic.src" :alt="photos.mic.alt" /><figcaption>{{ photos.mic.caption }}</figcaption></figure>
+        <figure><img :src="photos.panel.src" :alt="photos.panel.alt" /><figcaption>{{ photos.panel.caption }}</figcaption></figure>
+      </div>
     </section>
 
     <section class="section">
-      <h2>Two categories</h2>
-      <div class="cards two">
+      <h2>Four categories</h2>
+      <div class="cards four">
         <article v-for="cat in categories" :key="cat.id" class="card">
-          <p class="kicker">{{ cat.id === 'poem' ? 'Verse' : 'Prose' }}</p>
+          <p class="kicker">Category</p>
           <h3>{{ cat.title }}</h3>
           <p class="muted">{{ cat.text }}</p>
         </article>
@@ -73,8 +105,7 @@ onUnmounted(() => stop())
 
     <section class="section split">
       <div>
-        <h2>The month</h2>
-        <p class="lead">These are the planned dates. The desk can open or close a stage earlier from the admin page. The pills at the top are the live status.</p>
+        <h2>The calendar</h2>
         <dl class="timeline">
           <div v-for="d in event.dates" :key="d.label">
             <dt>{{ d.label }}</dt>
@@ -83,9 +114,9 @@ onUnmounted(() => stop())
         </dl>
       </div>
       <aside class="card">
-        <p class="kicker">How a winner is chosen</p>
-        <h3 style="margin: 0.4rem 0">Votes are not the whole result</h3>
-        <p class="muted">Public votes count for {{ event.weights.vote }}%. The judging panel counts for {{ event.weights.judge }}%. Judges score craft, originality, the conversation with the source text, and language. A share campaign matters. It does not, by itself, decide the prize.</p>
+        <p class="kicker">The result</p>
+        <h3 style="margin: 0.4rem 0">Votes are {{ event.weights.vote }}%. Judges are {{ event.weights.judge }}%.</h3>
+        <p class="muted">A share link matters. It does not, on its own, decide the winner.</p>
       </aside>
     </section>
 
@@ -94,29 +125,23 @@ onUnmounted(() => stop())
         <h2>Being read now</h2>
         <router-link to="/entries">All entries</router-link>
       </div>
-      <div v-if="featured.length" class="cards three" style="margin-top: 0.8rem">
-        <EntryCard v-for="entry in featured" :key="entry.id" :entry="entry" />
+      <div v-if="featured.length" class="cards" style="margin-top: 0.8rem">
+        <article v-for="c in featured" :key="c.id" class="card person">
+          <p class="kicker">{{ c.code }}</p>
+          <h3>{{ c.title }}</h3>
+          <p class="by">{{ c.fullName }} · {{ c.institution }}</p>
+          <router-link class="btn btn-primary slim" :to="`/contestants/${c.code}`">Read and vote</router-link>
+        </article>
       </div>
       <p v-else class="notice">Entries appear here once the desk publishes them.</p>
     </section>
 
-    <section class="section">
-      <h2>Questions</h2>
-      <div>
-        <details v-for="item in faqs" :key="item.q" class="faq">
-          <summary>{{ item.q }}</summary>
-          <p>{{ item.a }}</p>
-        </details>
-      </div>
-    </section>
-
     <section class="section card" style="padding: 1.3rem">
-      <p class="kicker">December {{ event.year }}</p>
-      <h2>Bring one piece that answers another.</h2>
-      <p class="muted" style="margin: 0.5rem 0 0">One entry. Your own words. A text you are willing to name.</p>
+      <p class="kicker">{{ event.year }}</p>
+      <h2>One piece. Your own words.</h2>
       <div class="cta-row">
         <router-link class="btn btn-primary" to="/register">Register</router-link>
-        <router-link class="btn btn-ghost" to="/rules">Read the rules</router-link>
+        <router-link class="btn btn-ghost" to="/rules">Rules</router-link>
       </div>
     </section>
   </div>

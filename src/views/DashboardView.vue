@@ -1,99 +1,119 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import PageBanner from '../components/PageBanner.vue'
+import { naira } from '../content/edition.js'
+import { photos } from '../content/photos.js'
 import { api } from '../lib/api.js'
-import { categoryLabel, shareText, statusLabel } from '../lib/text.js'
-import { onIwc, session } from '../session.js'
+import { categoryLabel } from '../lib/text.js'
+import { session } from '../session.js'
 import { toast } from '../toast.js'
 
-const entry = ref(null)
+const data = ref(null)
 const busy = ref(false)
+async function load() { data.value = await api.dashboard() }
+onMounted(load)
 
-async function load() {
-  const data = await api.dashboard()
-  entry.value = data.entry
-}
-let stop = () => {}
-onMounted(() => {
-  load()
-  stop = onIwc((ev) => {
-    if (!ev || ['entry', 'vote', 'hydrate', 'profile'].includes(ev.type)) load()
-  })
+const contestant = computed(() => data.value?.contestant || null)
+const link = computed(() => contestant.value ? `${location.origin}/contestants/${contestant.value.code}` : '')
+const status = computed(() => contestant.value?.status || '')
+const statusClass = computed(() => {
+  if (status.value === 'published') return 'published'
+  if (status.value === 'payment_pending') return 'pending'
+  return 'review'
 })
-onUnmounted(() => stop())
+const statusLabel = computed(() => status.value.replaceAll('_', ' '))
 
-const link = () => (entry.value ? `${location.origin}/e/${entry.value.publicCode}` : '')
-
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(link())
-    toast('Link copied.')
-  } catch {
-    toast('Select the link on your public page and copy it.')
-  }
-}
-
-async function onPhoto(ev) {
-  const file = ev.target.files?.[0]
-  ev.target.value = ''
-  if (!file) return
+async function pay() {
   busy.value = true
   try {
-    await api.uploadAvatar(file)
-    toast('Photo saved.')
-  } catch (err) {
-    toast(err.message)
-  } finally {
-    busy.value = false
+    const checkout = await api.startCheckout({ kind: 'registration', email: data.value.profile.email })
+    if (!checkout.demo && checkout.authorizationUrl) {
+      window.location.href = checkout.authorizationUrl
+      return
+    }
+    await api.confirmRegistrationPayment()
+    toast('Demo payment verified. Your entry is submitted for review.')
+    await load()
+  } catch (err) { toast(err.message) } finally { busy.value = false }
+}
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(link.value)
+    toast('Share link copied.')
+  } catch {
+    toast(link.value)
   }
 }
+
+const whatsApp = computed(() => {
+  const text = `Read ${contestant.value?.title || 'this entry'} in IWC27 and vote: ${link.value}`
+  return `https://wa.me/?text=${encodeURIComponent(text)}`
+})
 </script>
 
 <template>
-  <div class="wrap narrow">
-    <p class="kicker">Your account</p>
-    <h1 class="page-title">{{ session.user?.penName || session.user?.fullName }}</h1>
-    <p class="muted">{{ session.user?.email }} · {{ session.user?.role }}</p>
+  <PageBanner :src="photos.lanyard.src" :alt="photos.lanyard.alt" kicker="Contestant" :title="session.user?.fullName || 'Dashboard'" :lede="data ? `${data.profile.email} · ${data.profile.institution || data.profile.role}` : ''" />
+  <div class="wrap" v-if="data">
+    <div v-if="contestant" class="dash">
+      <article class="card vote-hero">
+        <p class="kicker">Paid votes</p>
+        <b>{{ contestant.public ? contestant.voteUnits : '—' }}</b>
+        <p class="hint">{{ contestant.public ? 'Supporters who have paid.' : 'The count appears when the desk publishes you.' }}</p>
+        <p style="margin-top: 0.8rem"><span class="badge" :class="statusClass">{{ statusLabel }}</span></p>
+      </article>
 
-    <p v-if="session.user && !session.user.emailConfirmed" class="notice bad">
-      Confirm your email before your vote will count. Check your inbox.
-    </p>
-    <p v-if="session.user?.banned" class="notice bad">This account is suspended. Contact the organisers.</p>
+      <article class="card">
+        <p class="kicker">{{ contestant.code }} · {{ categoryLabel(contestant.category) }}</p>
+        <h2>{{ contestant.title }}</h2>
+        <p class="muted" style="margin-top: 0.35rem">{{ data.profile.institution }}<span v-if="data.profile.state"> · {{ data.profile.state }}</span></p>
+        <div class="cta-row">
+          <router-link v-if="contestant.public" class="btn btn-primary" :to="`/contestants/${contestant.code}`">View entry</router-link>
+          <router-link class="btn btn-ghost" to="/submit">Edit or submit</router-link>
+          <button v-if="status === 'payment_pending'" class="btn btn-gold" type="button" :disabled="busy" @click="pay">{{ api.mode === 'demo' ? `Pay ${naira(data.edition.feeNaira)} in demo` : `Pay ${naira(data.edition.feeNaira)}` }}</button>
+        </div>
+        <p v-if="status === 'payment_pending'" class="hint">Demo mode records a verified payment in this browser. Live payments go through Paystack and are credited only after the server webhook.</p>
+      </article>
 
-    <section v-if="session.user?.role === 'voter'" class="card" style="padding: 1rem; margin-top: 1rem">
-      <h2>You’re signed in as a reader</h2>
-      <p class="muted" style="margin: 0.4rem 0 0.8rem">You can vote. Register as a contestant if you want to submit work.</p>
-      <router-link class="btn btn-primary" to="/register?as=contestant">Register as a contestant</router-link>
-    </section>
+      <article v-if="contestant.public" class="card span">
+        <p class="kicker">Share</p>
+        <p class="share-code">{{ contestant.code }}</p>
+        <div class="share-scroll" tabindex="0">{{ link }}</div>
+        <div class="cta-row">
+          <button class="btn btn-primary" type="button" @click="copyLink">Copy link</button>
+          <a class="btn btn-ghost" :href="whatsApp" target="_blank" rel="noopener">Share on WhatsApp</a>
+        </div>
+      </article>
+    </div>
 
-    <section v-else-if="!entry" class="card" style="padding: 1rem; margin-top: 1rem">
-      <h2>No entry yet</h2>
-      <p class="muted" style="margin: 0.4rem 0 0.8rem">One poem or one short story. You can save a draft and come back.</p>
-      <router-link class="btn btn-primary" to="/submit">Start your entry</router-link>
-    </section>
-
-    <section v-else class="card" style="padding: 1rem; margin-top: 1rem">
-      <p class="kicker">{{ categoryLabel(entry.category) }}</p>
-      <h2>{{ entry.title || 'Untitled draft' }}</h2>
-      <p class="muted">{{ statusLabel(entry.status) }}<span v-if="entry.status === 'published'"> · {{ entry.voteCount }} votes</span></p>
-      <p v-if="entry.inspiration" class="hint" style="margin-top: 0.4rem">In conversation with {{ entry.inspiration }}</p>
-      <div class="row-actions">
-        <router-link v-if="['draft', 'submitted'].includes(entry.status)" class="btn btn-primary" to="/submit">Continue writing</router-link>
-        <router-link v-if="entry.status === 'published'" class="btn btn-primary" :to="`/e/${entry.publicCode}`">Open public page</router-link>
-        <button v-if="entry.status === 'published'" class="btn btn-ghost" type="button" @click="copy">Copy vote link</button>
-        <a v-if="entry.status === 'published'" class="btn btn-ghost" :href="`https://wa.me/?text=${encodeURIComponent(shareText(entry) + ' ' + link())}`" target="_blank" rel="noopener">WhatsApp</a>
+    <section v-else class="card" style="margin-top: 1rem">
+      <p class="kicker">No entry yet</p>
+      <h2>Register to take a place</h2>
+      <p class="muted">The piece, the fee, and your contestant record start on the registration form.</p>
+      <div class="cta-row">
+        <router-link class="btn btn-primary" to="/register">Register</router-link>
       </div>
-      <p v-if="entry.status === 'submitted'" class="hint">The desk still has to publish this before readers can vote.</p>
-      <p v-if="entry.status === 'published'" class="hint">The public page is locked. Ask the desk if you need a correction.</p>
     </section>
 
-    <section class="section">
-      <h2>Photo</h2>
-      <p class="hint">Optional. JPEG, PNG, or WebP, under 400KB.</p>
-      <img v-if="session.user?.avatarUrl" :src="session.user.avatarUrl" alt="" style="width: 72px; height: 72px; object-fit: cover; border-radius: 50%; margin: 0.6rem 0" />
-      <label class="btn btn-ghost">
-        {{ busy ? 'Saving…' : 'Upload photo' }}
-        <input type="file" accept="image/jpeg,image/png,image/webp" hidden @change="onPhoto" />
-      </label>
+    <section v-if="data.payments.length" class="section">
+      <h2>Payments</h2>
+      <div class="cards">
+        <article v-for="p in data.payments" :key="p.id" class="card person">
+          <p class="kicker">{{ p.kind }}</p>
+          <h3>{{ naira(p.amount) }}</h3>
+          <p class="hint">{{ p.ref }}</p>
+          <p class="hint">{{ p.status }} · {{ p.provider }}</p>
+        </article>
+      </div>
+    </section>
+
+    <section v-if="data.certificates.length" class="section">
+      <h2>Certificates</h2>
+      <article v-for="c in data.certificates" :key="c.code" class="card person">
+        <p class="kicker">Certificate</p>
+        <h3>{{ c.award }}</h3>
+        <router-link class="btn btn-ghost slim" :to="`/certificate/verify/${c.code}`">{{ c.code }}</router-link>
+      </article>
     </section>
   </div>
 </template>

@@ -1,7 +1,11 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import PageBanner from '../components/PageBanner.vue'
+import { CATEGORIES } from '../content/edition.js'
+import { photos } from '../content/photos.js'
 import { api } from '../lib/api.js'
 import { event } from '../content/event.js'
+import { categoryLabel } from '../lib/text.js'
 import { session } from '../session.js'
 
 const board = ref(null)
@@ -14,35 +18,63 @@ onMounted(async () => {
     failed.value = err.message
   }
 })
+
+const daysLeft = computed(() => {
+  const target = new Date('2027-02-12T09:00:00+01:00').getTime()
+  return Math.max(0, Math.ceil((target - Date.now()) / 86400000))
+})
+
+const groups = computed(() => {
+  const rows = board.value?.rows || []
+  return CATEGORIES.map((cat) => ({
+    ...cat,
+    rows: rows.filter((row) => row.category === cat.id),
+  })).filter((cat) => cat.rows.length)
+})
 </script>
 
 <template>
+  <PageBanner :src="photos.frontRow.src" :alt="photos.frontRow.alt" :kicker="event.year" title="Results" lede="Published only when the desk opens this page." />
   <div class="wrap narrow">
-    <p class="kicker">{{ event.year }}</p>
-    <h1 class="page-title">Results</h1>
     <p v-if="failed" class="error">{{ failed }}</p>
     <template v-else-if="board && !board.published">
-      <p class="lead">Results are planned for {{ event.dates[3].value }}. The desk has not published them yet.</p>
+      <article class="card countdown">
+        <b>{{ daysLeft }}</b>
+        <div>
+          <p class="kicker">Results coming</p>
+          <h2>{{ event.competitionDate }}</h2>
+          <p class="muted">Days until the competition date. The desk publishes this page when the table is ready.</p>
+        </div>
+      </article>
+      <div class="score-split">
+        <article class="card"><strong>{{ event.weights.judge }}%</strong><span class="hint">Judges</span><p class="hint">The panel scores on the rubric. Judges do not see one another's marks.</p></article>
+        <article class="card"><strong>{{ event.weights.vote }}%</strong><span class="hint">Paid votes</span><p class="hint">A vote counts after payment is verified. The desk sets how those votes become this share.</p></article>
+      </div>
+      <ol>
+        <li>Writers are published by the desk.</li>
+        <li>Supporters buy votes. Judges score in private.</li>
+        <li>The desk confirms the 60/40 table and opens this page.</li>
+      </ol>
       <p v-if="session.user?.role === 'admin'" class="notice">You are seeing the admin preview below. Readers will not see it until you open the results page.</p>
     </template>
     <p v-else-if="board?.published" class="lead">
-      Each score combines public votes ({{ event.weights.vote }}%) and the judging panel ({{ event.weights.judge }}%).
+      Each score combines paid public votes ({{ event.weights.vote }}%) and the judging panel ({{ event.weights.judge }}%).
     </p>
 
     <template v-if="board && (board.published || session.user?.role === 'admin')">
-      <section v-for="block in [['Poetry', board.poetry], ['Short story', board.story]]" :key="block[0]" class="section">
-        <h2>{{ block[0] }}</h2>
-        <article v-for="(row, i) in block[1]" :key="row.id" class="card person">
+      <section v-for="cat in groups" :key="cat.id" class="section">
+        <h2>{{ cat.name }}</h2>
+        <article v-for="(row, i) in cat.rows" :key="row.id" class="card person">
           <div class="spread">
             <h3>{{ i + 1 }}. {{ row.title }}</h3>
-            <span class="mono">{{ row.combined == null ? '—' : row.combined.toFixed(1) }}</span>
+            <span class="mono">{{ row.final == null ? '—' : row.final.toFixed(1) }}</span>
           </div>
-          <p class="hint">{{ row.authorPenName }}<span v-if="row.authorState"> · {{ row.authorState }}</span></p>
-          <p class="hint">{{ row.voteCount }} votes · {{ row.judgeCount ? `judges ${row.judgeAvg.toFixed(1)} / 10` : 'awaiting judges' }}</p>
-          <router-link :to="`/e/${row.publicCode}`">Read</router-link>
+          <p class="hint">{{ row.fullName }} · {{ categoryLabel(row.category) }}</p>
+          <p class="hint">{{ row.voteUnits }} paid votes · {{ row.judgePoints == null ? 'awaiting judges' : `judges ${row.judgePoints.toFixed(1)}` }}</p>
+          <router-link class="btn btn-ghost slim" :to="`/contestants/${row.code}`">Read</router-link>
         </article>
-        <p v-if="!block[1]?.length" class="hint">No published entries in this category yet.</p>
       </section>
+      <p v-if="!groups.length" class="notice">No published contestants yet.</p>
     </template>
   </div>
 </template>

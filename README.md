@@ -1,4 +1,4 @@
-# Inter-Textual Writing Competition 2026
+# Inter-Tertiary Writing Competition — IWC27
 
 The public site for IWC: writers register, submit one poem or short story, readers vote, judges score, and the desk runs the event.
 

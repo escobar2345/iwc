@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Inter-Textual Writing Competition 2026 — registration, entries, live voting, judging, and admin.",
+  "description": "Inter-Tertiary Writing Competition — IWC27 registration, entries, paid voting, judging, and the desk.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

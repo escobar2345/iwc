@@ -28,10 +28,24 @@ export function initials(name) {
   return out || 'IW'
 }
 
+export function ageYears(dateOfBirth, now = new Date()) {
+  const dob = new Date(`${dateOfBirth}T00:00:00`)
+  if (!dateOfBirth || Number.isNaN(dob.getTime())) return null
+  let age = now.getFullYear() - dob.getFullYear()
+  const month = now.getMonth() - dob.getMonth()
+  if (month < 0 || (month === 0 && now.getDate() < dob.getDate())) age -= 1
+  return age
+}
+
 export function categoryLabel(category) {
-  if (category === 'poem') return 'Poetry'
-  if (category === 'story') return 'Short story'
-  return 'Entry'
+  return {
+    poetry: 'Poetry',
+    poem: 'Poetry',
+    essay: 'Essay',
+    fiction: 'Short Story Fiction',
+    nonfiction: 'Short Story Non-fiction',
+    story: 'Short story',
+  }[category] || 'Entry'
 }
 
 export function statusLabel(status) {
@@ -78,7 +92,7 @@ export function isDisposableEmail(email) {
 
 export function shareText(entry) {
   const who = entry?.authorPenName || 'a writer'
-  return `Please vote for “${entry?.title || 'my entry'}” by ${who} in the Inter-Textual Writing Competition 2026.`
+  return `Please vote for “${entry?.title || 'my entry'}” by ${who} in IWC27, the Inter-Tertiary Writing Competition.`
 }
 
 export function entryPath(code) {

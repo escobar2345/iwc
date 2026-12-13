@@ -28,6 +28,11 @@ export function initials(name) {
   return out || 'IW'
 }
 
+export function lastPhoneDigits(value) {
+  const digits = phoneDigits(value)
+  return digits.length >= 10 ? digits.slice(-10) : ''
+}
+
 export function ageYears(dateOfBirth, now = new Date()) {
   const dob = new Date(`${dateOfBirth}T00:00:00`)
   if (!dateOfBirth || Number.isNaN(dob.getTime())) return null

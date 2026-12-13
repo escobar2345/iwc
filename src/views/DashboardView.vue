@@ -14,7 +14,7 @@ async function load() { data.value = await api.dashboard() }
 onMounted(load)
 
 const contestant = computed(() => data.value?.contestant || null)
-const link = computed(() => contestant.value ? `${location.origin}/contestants/${contestant.value.code}` : '')
+const link = computed(() => contestant.value ? `${location.origin}/vote/${contestant.value.code}` : '')
 const status = computed(() => contestant.value?.status || '')
 const statusClass = computed(() => {
   if (status.value === 'published') return 'published'

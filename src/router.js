@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { session } from './session.js'
+import { staffRedirect } from './lib/access.js'
 import HomeView from './views/HomeView.vue'
 import RegisterView from './views/RegisterView.vue'
 import LoginView from './views/LoginView.vue'
@@ -18,6 +19,8 @@ import ResultsView from './views/ResultsView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import ContestantsView from './views/ContestantsView.vue'
 import ContestantView from './views/ContestantView.vue'
+import ContestantLoginView from './views/ContestantLoginView.vue'
+import VoteView from './views/VoteView.vue'
 import InfoView from './views/InfoView.vue'
 
 const router = createRouter({
@@ -27,6 +30,7 @@ const router = createRouter({
     { path: '/', name: 'home', component: HomeView, meta: { title: 'IWC 2026' } },
     { path: '/register', name: 'register', component: RegisterView, meta: { title: 'Register' } },
     { path: '/login', name: 'login', component: LoginView, meta: { title: 'Sign in' } },
+    { path: '/login/contestant', name: 'contestant-login', component: ContestantLoginView, meta: { title: 'Contestant sign in' } },
     { path: '/forgot', name: 'forgot', component: ForgotView, meta: { title: 'Reset password' } },
     { path: '/reset', name: 'reset', component: ResetView, meta: { title: 'New password' } },
     { path: '/pay/return', name: 'pay-return', component: PayReturnView, meta: { title: 'Payment' } },
@@ -41,7 +45,7 @@ const router = createRouter({
     { path: '/entries', redirect: '/contestants' },
     { path: '/e/:code', redirect: (to) => `/contestants/${to.params.code}` },
     { path: '/vote', redirect: '/contestants' },
-    { path: '/vote/:code', redirect: (to) => `/contestants/${to.params.code}` },
+    { path: '/vote/:code', name: 'vote', component: VoteView, meta: { title: 'Vote' } },
     { path: '/judges', name: 'judges', component: InfoView, meta: { title: 'Judges' } },
     { path: '/news', name: 'news', component: InfoView, meta: { title: 'News' } },
     { path: '/sponsors', name: 'sponsors', component: InfoView, meta: { title: 'Sponsors' } },
@@ -69,17 +73,16 @@ function roleHome(user) {
 
 router.beforeEach((to) => {
   const user = session.user
-  if (to.name === 'login' && user) {
+  if (to.name === 'login' && user && !to.query.as) {
     const next = typeof to.query.next === 'string' ? to.query.next : ''
     if (next.startsWith('/') && !next.startsWith('//')) return next
     return roleHome(user)
   }
-  if (to.meta.auth && !user) return { name: 'login', query: { next: to.fullPath } }
-  if (to.meta.role === 'admin' && user?.role !== 'admin') {
-    return user ? { name: 'home', query: { denied: 'desk' } } : { name: 'login', query: { next: to.fullPath } }
-  }
-  if (to.meta.role === 'judge' && !['judge', 'admin'].includes(user?.role)) {
-    return user ? { name: 'home', query: { denied: 'judges' } } : { name: 'login', query: { next: to.fullPath } }
+  if (to.name === 'contestant-login' && user?.role === 'contestant') return { name: 'dashboard' }
+  if (to.meta.auth && !user && !to.meta.role) return { name: 'login', query: { next: to.fullPath } }
+  if (to.meta.role) {
+    const gate = staffRedirect(user, to.meta.role, to.fullPath)
+    if (gate) return gate
   }
   if (to.meta.contestant && user && !['contestant', 'admin'].includes(user.role)) {
     return { name: 'register', query: { next: to.fullPath, as: 'contestant' } }

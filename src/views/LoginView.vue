@@ -86,7 +86,10 @@ async function go(email, password, ignoreNext = false) {
       </label>
       <button class="btn btn-primary btn-block" :disabled="busy" type="submit">{{ busy ? 'Please wait…' : 'Sign in' }}</button>
     </form>
+    <p v-if="route.query.as === 'admin'" class="notice">The admin desk needs a staff sign-in. Contestant details do not open it.</p>
+    <p v-else-if="route.query.as === 'judge'" class="notice">The judge desk needs a staff sign-in.</p>
     <p class="hint" style="margin-top: 1rem">New here? <router-link to="/register">Register</router-link>. <router-link to="/forgot">Forgot password</router-link>.</p>
+    <p class="hint">Already registered? <router-link to="/login/contestant">Contestant sign in</router-link> uses your contestant code and phone, not this password.</p>
     <figure class="edition-close">
       <img :src="photos.lanyard.src" :alt="photos.lanyard.alt" loading="lazy" />
       <figcaption>Last edition · {{ photos.lanyard.caption }}</figcaption>

@@ -139,6 +139,18 @@ export function createSupabaseApi() {
       emit({ type: 'auth' })
       return { user: data.user, needsConfirmation: !data.session }
     },
+    async signInContestant(input) {
+      const { data, error } = await db().functions.invoke('contestant-login', { body: input })
+      if (error) throw new Error(error.message || 'Those details do not match a paid registration.')
+      if (data?.error) throw new Error(data.error)
+      const { error: sessionError } = await db().auth.setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+      })
+      fail(sessionError)
+      emit({ type: 'auth' })
+      return { user: await this.currentUser() }
+    },
     async signIn(input) {
       const { data, error } = await db().auth.signInWithPassword({
         email: String(input.email || '').trim(),

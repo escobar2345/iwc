@@ -1,7 +1,8 @@
 import { CATEGORIES, defaultEdition, defaultRubric } from '../content/edition.js'
 import { createError } from './errors.js'
 import { rankContestants } from './scoring.js'
-import { ageYears, normalEmail, phoneDigits } from './text.js'
+import { CONTESTANT_LOGIN_FIELDS } from '../content/edition.js'
+import { ageYears, lastPhoneDigits, normalEmail, phoneDigits } from './text.js'
 
 function clone(v) {
   if (v == null) return v
@@ -36,6 +37,7 @@ export function createStore(initial, { now = () => new Date() } = {}) {
   state.edition = { ...defaultEdition(), ...(state.edition || {}) }
   if (!state.rubric?.length) state.rubric = defaultRubric()
   if (!Array.isArray(state.messages)) state.messages = []
+  if (!state.loginAttempts || typeof state.loginAttempts !== 'object') state.loginAttempts = {}
   let actorId = null
   const listeners = new Set()
 
@@ -143,6 +145,42 @@ export function createStore(initial, { now = () => new Date() } = {}) {
     if (!user || user.password !== String(password)) throw createError('Email or password does not match.', 'AUTH')
     actorId = user.id
     audit('login', user.email)
+    emit({ type: 'auth' })
+    return current()
+  }
+  function signInContestant(input) {
+    const code = String(input.code || '').trim().toUpperCase()
+    const key = code || 'blank'
+    const nowMs = Date.now()
+    const attempt = state.loginAttempts[key] || { failures: 0, lockedUntil: 0 }
+    if (attempt.lockedUntil > nowMs) throw createError('Too many tries. Wait 15 minutes and try again.', 'LOCKED')
+    const fail = () => {
+      attempt.failures += 1
+      if (attempt.failures >= 8) {
+        attempt.lockedUntil = nowMs + 15 * 60 * 1000
+        attempt.failures = 0
+      }
+      state.loginAttempts[key] = attempt
+      emit({ type: 'auth' })
+      throw createError('Those details do not match a paid registration.', 'AUTH')
+    }
+    const contestant = state.contestants.find((c) => c.code.toUpperCase() === code)
+    const profile = contestant && state.profiles.find((p) => p.id === contestant.userId)
+    const record = contestant && profile ? { ...profile, code: contestant.code } : null
+    const fieldsOk = record && CONTESTANT_LOGIN_FIELDS.every((field) => {
+      if (field === 'code') return true
+      if (field === 'phone') return lastPhoneDigits(record.phone) && lastPhoneDigits(record.phone) === lastPhoneDigits(input.phone)
+      if (field === 'email') return normalEmail(record.email) === normalEmail(input.email)
+      if (field === 'fullName') return record.fullName.trim().toLowerCase() === String(input.fullName || '').trim().toLowerCase()
+      return false
+    })
+    const paid = contestant && contestant.paidAt && !['payment_pending', 'rejected', 'disqualified', 'withdrawn'].includes(contestant.status)
+    if (!fieldsOk || !paid) fail()
+    attempt.failures = 0
+    attempt.lockedUntil = 0
+    state.loginAttempts[key] = attempt
+    actorId = contestant.userId
+    audit('login.contestant', contestant.code)
     emit({ type: 'auth' })
     return current()
   }
@@ -307,6 +345,7 @@ export function createStore(initial, { now = () => new Date() } = {}) {
     current,
     signUp,
     signIn,
+    signInContestant,
     signOut,
     getSettings() { return clone(state.edition) },
     edition() { return clone(state.edition) },

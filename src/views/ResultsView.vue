@@ -47,18 +47,18 @@ const groups = computed(() => {
         </div>
       </article>
       <div class="score-split">
-        <article class="card"><strong>{{ event.weights.judge }}%</strong><span class="hint">Judges</span><p class="hint">The panel scores on the rubric. Judges do not see one another's marks.</p></article>
-        <article class="card"><strong>{{ event.weights.vote }}%</strong><span class="hint">Paid votes</span><p class="hint">A vote counts after payment is verified. The desk sets how those votes become this share.</p></article>
+        <article class="card"><strong>{{ Math.round((session.settings.judgeWeight ?? 0.6) * 100) }}%</strong><span class="hint">Judges</span><p class="hint">The panel scores on the rubric. Judges do not see one another's marks.</p></article>
+        <article class="card"><strong>{{ Math.round((session.settings.voteWeight ?? 0.4) * 100) }}%</strong><span class="hint">Paid votes</span><p class="hint">A vote counts after payment is verified. That share is 40% when the desk leaves the brief's split in place.</p></article>
       </div>
       <ol>
         <li>Writers are published by the desk.</li>
         <li>Supporters buy votes. Judges score in private.</li>
-        <li>The desk confirms the 60/40 table and opens this page.</li>
+        <li>The desk confirms the {{ Math.round((session.settings.judgeWeight ?? 0.6) * 100) }}/{{ Math.round((session.settings.voteWeight ?? 0.4) * 100) }} table and opens this page.</li>
       </ol>
       <p v-if="session.user?.role === 'admin'" class="notice">You are seeing the admin preview below. Readers will not see it until you open the results page.</p>
     </template>
     <p v-else-if="board?.published" class="lead">
-      Each score combines paid public votes ({{ event.weights.vote }}%) and the judging panel ({{ event.weights.judge }}%).
+      Each score combines the judging panel ({{ Math.round((session.settings.judgeWeight ?? 0.6) * 100) }}%) and paid public votes ({{ Math.round((session.settings.voteWeight ?? 0.4) * 100) }}%).
     </p>
 
     <template v-if="board && (board.published || session.user?.role === 'admin')">

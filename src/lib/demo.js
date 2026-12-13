@@ -64,6 +64,11 @@ export function createDemoApi() {
       remember(user)
       return { user }
     },
+    async signInContestant(input) {
+      const user = store.signInContestant(input)
+      remember(user)
+      return { user }
+    },
     async signOut() {
       remember(null)
       store.signOut()

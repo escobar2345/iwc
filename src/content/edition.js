@@ -11,6 +11,20 @@ export const LEVELS = ['100', '200', '300', '400', '500', 'Postgraduate']
 /** Desk address. The SQL seed uses this same string. Change it, then set it in Admin → Settings after launch. */
 export const CONTACT_EMAIL = 'hello@iwc.example'
 
+/**
+ * TODO: Placeholder until the owner chooses which registration fields a contestant types.
+ * The server checks the same fields (see iwc_contestant_login). Change this list and that function together.
+ * Default: contestant code (IWC27-xxxx) and the phone number on the registration.
+ */
+export const CONTESTANT_LOGIN_FIELDS = ['code', 'phone']
+
+export const CONTESTANT_FIELD_LABELS = {
+  code: 'Contestant code',
+  phone: 'Phone number',
+  email: 'Email',
+  fullName: 'Full name',
+}
+
 export function defaultEdition() {
   return {
     id: 'iwc27',
@@ -31,7 +45,7 @@ export function defaultEdition() {
     resultsPublished: false,
     judgeWeight: 0.6,
     voteWeight: 0.4,
-    voteUnitPrice: 100,
+    voteUnitPrice: 200,
     voteMethod: 'leader',
     showVoteCounts: true,
     contactEmail: CONTACT_EMAIL,

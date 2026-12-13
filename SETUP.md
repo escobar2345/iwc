@@ -11,9 +11,9 @@ The site already runs as a labelled demo with no keys. Real writers, payments, a
 1. Go to [supabase.com](https://supabase.com) and create a project. A region in Europe is fine.
 2. Open **SQL Editor → New query**.
 3. Open `supabase/migrations/20261212180000_iwc27_complete.sql` from this project, copy the whole file, paste it into the query, and run it.
-4. You should see success. Run that file once on a new project.
+4. You should see success. Then run `supabase/migrations/20261213120000_contestant_login_and_vote_price.sql` the same way.
 
-That file creates the competition tables, the security rules, and the functions that record a payment only once.
+The first file creates the competition. The second sets the vote price to ₦200, adds contestant sign-in, and keeps results at 60% judges and 40% paid votes. If the database already has the first file, run only the second.
 
 ## 2. Allow sign-in from your website
 
@@ -45,6 +45,7 @@ supabase link --project-ref YOUR_PROJECT_REF
 supabase functions deploy paystack-init
 supabase functions deploy paystack-verify
 supabase functions deploy paystack-webhook
+supabase functions deploy contestant-login
 supabase secrets set PAYSTACK_SECRET_KEY=sk_live_or_test
 ```
 

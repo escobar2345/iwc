@@ -91,6 +91,8 @@ const routePhoto = {
   results: photos.frontRow, // iwc-07
   consent: photos.quiet, // iwc-09
   login: photos.hallListener, // iwc-01
+  'contestant-login': { ...photos.hallListener, position: 'center 40%' },
+  vote: { ...photos.mic, position: 'center 28%' },
   dashboard: photos.lanyard, // iwc-06
   judge: photos.panel, // iwc-08
   admin: photos.reader, // iwc-10

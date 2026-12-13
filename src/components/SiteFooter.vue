@@ -1,5 +1,6 @@
 <script setup>
 import { event } from '../content/event.js'
+import { session } from '../session.js'
 </script>
 
 <template>
@@ -11,7 +12,7 @@ import { event } from '../content/event.js'
         <router-link to="/rules">Rules</router-link>
         <router-link to="/faq">FAQ</router-link>
         <router-link to="/gallery">Gallery</router-link>
-        <a :href="`mailto:${event.contactEmail}`">Contact</a>
+        <a :href="`mailto:${session.settings.contactEmail || event.contactEmail}`">Contact</a>
       </div>
       <p>© {{ event.year }} {{ event.name }}. IWC27 · Ink and Infinity. For students of Nigerian tertiary institutions.</p>
     </div>

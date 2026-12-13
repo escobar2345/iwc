@@ -2,6 +2,10 @@
 
 The site already runs as a labelled demo with no keys. Real writers, payments, and scores need two accounts: Supabase and Paystack. You do not write code. You paste keys and run one SQL file.
 
+**One path.** In the Supabase SQL editor, run only `supabase/migrations/20261212180000_iwc27_complete.sql`. The two older files in that folder do nothing. If you use the Supabase CLI, `supabase db push` runs them in order and only the complete file creates the competition.
+
+**TODO — set the desk email before you announce the site.** There is one address, `CONTACT_EMAIL` in `src/content/edition.js`. The SQL seed uses that same address (`hello@iwc.example` until you change it). After you are an admin, set it in **Admin → Settings** and save. The footer, the consent page, and the contact page all read that saved value.
+
 ## 1. Create the Supabase project
 
 1. Go to [supabase.com](https://supabase.com) and create a project. A region in Europe is fine.

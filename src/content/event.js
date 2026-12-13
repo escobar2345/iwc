@@ -1,4 +1,4 @@
-import { CATEGORIES } from './edition.js'
+import { CATEGORIES, CONTACT_EMAIL } from './edition.js'
 
 export const event = {
   name: 'Inter-Tertiary Writing Competition',
@@ -8,7 +8,7 @@ export const event = {
   theme: 'Ink and Infinity',
   tagline: 'Ink and Infinity',
   place: 'Nigeria',
-  contactEmail: 'hello@iwc.example',
+  contactEmail: CONTACT_EMAIL,
   competitionDate: '12 February 2027',
   fee: '₦3,000',
   dates: [

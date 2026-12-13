@@ -2,6 +2,7 @@
 import PageBanner from '../components/PageBanner.vue'
 import { photos } from '../content/photos.js'
 import { event } from '../content/event.js'
+import { session } from '../session.js'
 </script>
 
 <template>
@@ -9,7 +10,7 @@ import { event } from '../content/event.js'
   <div class="wrap narrow legal">
 
     <h2>Who holds the information</h2>
-    <p>The organisers of the {{ event.name }} {{ event.year }}, based in {{ event.place }}. Questions: <a :href="`mailto:${event.contactEmail}`">{{ event.contactEmail }}</a>.</p>
+    <p>The organisers of the {{ event.name }} {{ event.year }}, based in {{ event.place }}. Questions: <a :href="`mailto:${session.settings.contactEmail || event.contactEmail}`">{{ session.settings.contactEmail || event.contactEmail }}</a>.</p>
 
     <h2>What we ask for</h2>
     <ul>

@@ -37,7 +37,7 @@ insert into public.editions (
   'iwc27', 'IWC27', 'Inter-Tertiary Writing Competition', 'Ink and Infinity', '2027-02-12',
   'Students of tertiary institutions in Nigeria', 3000,
   '2026-08-03', '2026-10-03', true, true, true,
-  0.60, 0.40, 100, 'leader', 'hello@iwc.example',
+  0.60, 0.40, 100, 'leader', 'hello@iwc.example', -- keep in sync with CONTACT_EMAIL in src/content/edition.js
   '[{"id":"grand","label":"Grand prize","amount":300000},{"id":"first","label":"1st position","amount":150000},{"id":"second","label":"2nd position","amount":50000},{"id":"best","label":"Best Contestant of the Year","amount":null,"note":"Award and recognition"},{"id":"ambassador","label":"Ambassador awards","amount":null,"note":"Award and recognition"}]'::jsonb
 ) on conflict (id) do update set
   submissions_open = excluded.submissions_open,
@@ -306,11 +306,51 @@ begin
   return to_jsonb(row);
 end $$;
 
-create or replace function public.iwc_confirm_registration(p_ref text)
+create or replace function public.iwc_prepare_checkout(p_user uuid, p_kind text, p_ref text, p_contestant uuid, p_units int, p_email text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   pay public.iwc_payments;
+  fee int;
+  price int;
 begin
+  select fee_naira, vote_unit_price into fee, price from public.editions where id = 'iwc27';
+  if p_kind = 'registration' then
+    if p_user is null then raise exception 'Sign in to pay the registration fee.'; end if;
+    select * into pay from public.iwc_payments
+      where user_id = p_user and kind = 'registration' and status = 'pending'
+      order by created_at desc limit 1;
+    if pay.id is null then raise exception 'No registration payment is waiting.'; end if;
+    update public.iwc_payments set ref = p_ref, provider = 'paystack' where id = pay.id;
+    return jsonb_build_object(
+      'reference', p_ref, 'contestant_id', pay.contestant_id,
+      'amount_kobo', fee * 100, 'units', 0, 'kind', 'registration'
+    );
+  end if;
+  if p_units < 1 or p_units > 200 then raise exception 'Choose between 1 and 200 votes.'; end if;
+  if not exists (
+    select 1 from public.iwc_contestants c where c.id = p_contestant and c.is_public and c.status = 'published'
+  ) then
+    raise exception 'This contestant is not open for votes.';
+  end if;
+  insert into public.iwc_payments (ref, user_id, contestant_id, kind, amount, units, status, provider, buyer_email)
+  values (p_ref, p_user, p_contestant, 'voting', p_units * price, p_units, 'pending', 'paystack', p_email);
+  return jsonb_build_object(
+    'reference', p_ref, 'contestant_id', p_contestant,
+    'amount_kobo', p_units * price * 100, 'units', p_units, 'kind', 'voting'
+  );
+end $$;
+
+drop function if exists public.iwc_confirm_registration(text);
+create or replace function public.iwc_confirm_registration(p_ref text, p_amount_kobo int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  pay public.iwc_payments;
+  fee int;
+begin
+  select fee_naira into fee from public.editions where id = 'iwc27';
+  if p_amount_kobo is distinct from fee * 100 then
+    raise exception 'Amount does not match the registration fee.';
+  end if;
   select * into pay from public.iwc_payments where ref = p_ref and kind = 'registration';
   if pay.id is null then raise exception 'Payment not found.'; end if;
   if pay.status = 'successful' then
@@ -332,6 +372,9 @@ begin
   end if;
   if not exists (select 1 from public.iwc_contestants c where c.id = p_contestant and c.is_public and c.status = 'published') then
     raise exception 'This contestant is not open for votes.';
+  end if;
+  if p_amount is distinct from p_units * (select vote_unit_price from public.editions where id = 'iwc27') then
+    raise exception 'Amount does not match the vote price.';
   end if;
   select * into existing from public.iwc_payments where ref = p_ref;
   if existing.id is not null and existing.status = 'successful' then
@@ -670,9 +713,11 @@ create policy pages_admin on public.iwc_pages for all to authenticated using (pu
 revoke insert, update, delete on public.iwc_votes from anon, authenticated;
 revoke insert, update, delete on public.iwc_payments from anon, authenticated;
 revoke all on function public.credit_vote_payment(text, uuid, integer, integer, text) from public, anon, authenticated;
-revoke all on function public.iwc_confirm_registration(text) from public, anon, authenticated;
+revoke all on function public.iwc_confirm_registration(text, integer) from public, anon, authenticated;
+revoke all on function public.iwc_prepare_checkout(uuid, text, text, uuid, integer, text) from public, anon, authenticated;
 grant execute on function public.credit_vote_payment(text, uuid, integer, integer, text) to service_role;
-grant execute on function public.iwc_confirm_registration(text) to service_role;
+grant execute on function public.iwc_confirm_registration(text, integer) to service_role;
+grant execute on function public.iwc_prepare_checkout(uuid, text, text, uuid, integer, text) to service_role;
 grant execute on function public.iwc_list_public() to anon, authenticated;
 grant execute on function public.iwc_get_contestant(text) to anon, authenticated;
 grant execute on function public.iwc_stats() to anon, authenticated;

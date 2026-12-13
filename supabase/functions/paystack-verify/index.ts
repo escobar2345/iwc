@@ -1,15 +1,18 @@
-import { creditVerified, paystack } from '../_shared/paystack.ts'
+import { corsPreflight, creditVerified, json, paystack } from '../_shared/paystack.ts'
 
 Deno.serve(async (req) => {
+  const preflight = corsPreflight(req)
+  if (preflight) return preflight
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   try {
     const body = await req.json()
     const reference = String(body.reference || '')
     if (!reference) throw new Error('Missing payment reference.')
     const data = await paystack(`/transaction/verify/${encodeURIComponent(reference)}`)
-    if (data.status !== 'success') return Response.json({ ok: false, reference, status: data.status })
+    if (data.status !== 'success') return json({ ok: false, reference, status: data.status })
     const credited = await creditVerified(reference, data)
-    return Response.json({ ok: true, reference, duplicate: !!credited?.duplicate })
+    return json({ ok: true, reference, duplicate: !!credited?.duplicate })
   } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : 'Could not verify the payment.' }, { status: 400 })
+    return json({ error: err instanceof Error ? err.message : 'Could not verify the payment.' }, 400)
   }
 })

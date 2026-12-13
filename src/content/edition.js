@@ -8,6 +8,9 @@ export const CATEGORIES = [
 
 export const LEVELS = ['100', '200', '300', '400', '500', 'Postgraduate']
 
+/** Desk address. The SQL seed uses this same string. Change it, then set it in Admin → Settings after launch. */
+export const CONTACT_EMAIL = 'hello@iwc.example'
+
 export function defaultEdition() {
   return {
     id: 'iwc27',
@@ -31,7 +34,7 @@ export function defaultEdition() {
     voteUnitPrice: 100,
     voteMethod: 'leader',
     showVoteCounts: true,
-    contactEmail: 'hello@iwc.example',
+    contactEmail: CONTACT_EMAIL,
     itwhUrl: '',
     prizes: [
       { id: 'grand', label: 'Grand prize', amount: 300000 },
